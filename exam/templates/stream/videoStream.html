@@ -43,7 +43,7 @@
             <div class="text-center">
                 <div><h4>VideoStream | <label id="estado"></label></h4></div>
                 <div id="capture" >
-                    <img id="resImg" src="{% static '/image/colornegro.jpg' %}" style="width: 450px; height: 300px;"/>
+                    <img id="resImg" src="/static/image/colornegro.jpg" style="width: 450px; height: 300px;"/>
                     <!--<script src="http://apps.bdimg.com/libs/jquery/2.1.1/jquery.min.js"></script>-->
                     <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
                     <script>
@@ -56,12 +56,109 @@
                             + '/'
                         );
                         console.log(ws);
+                        let previousImage = null;
+                        let timeoutId = null;
+
                         ws.onmessage = function(evt) {
                             v_data = JSON.parse(evt.data);
-                            $("#resImg").attr("src", v_data.message);
-                            console.log("Transmitiendo");
+                            const currentImage = v_data.message;
+                            $("#resImg").attr("src", currentImage);
+
+                            if (hasImageChanged(previousImage, currentImage)) {
+                                console.log('Si hasImageChange')
+                                //takeScreenshot();
+                                //reconnect();
+                                //resetTimer();
+                            }else{
+                                console.log('NO hasImageChange')
+                                takeScreenshot();
+                                reconnect();
+                            }
+
+                            previousImage = currentImage;
                         };
-                        ws.onclose = function(evt){
+                        function reconnect() {
+                            if (ws.readyState === WebSocket.CLOSED) {
+                                ws = new WebSocket(
+                                    'ws://'
+                                    + window.location.host
+                                    + '/ws/exam/stream/videoStream/'
+                                    + username
+                                    + '/'
+                                );
+                            }
+                        }
+                        function resetTimer() {
+                            console.log(timeoutId)
+                            if (timeoutId) {
+                                clearTimeout(timeoutId);
+                                //console.log("linea 88");
+                            }
+                            //console.log("linea 90");
+                            //timeoutId = setTimeout(takeScreenshot, 2000);
+                        }
+
+                        function hasImageChanged(prev, curr) {
+                            console.log('prev: '+ prev + ' === ' + curr + ':curr')
+                            // Implementar lógica de comparación de imágenes aquí.
+                            // Por simplicidad, aquí solo comparamos las URL, pero podrías necesitar una comparación más sofisticada.
+                            return prev !== curr;
+                        }
+
+                        function takeScreenshot() {
+                            // Lógica para tomar el screenshot.
+                            var element = document.getElementById("capture");
+                            var identification = document.getElementById('identification').value;
+                            var full_name = document.getElementById('full_name').value;
+                            var typeExam = document.getElementById('typeExam').value;
+                            var idExam = document.getElementById('idExam').value;
+                            // Realiza la lógica para capturar la pantalla aquí
+                            html2canvas(element, {
+                            onrendered (canvas) { 
+                                var formData = new FormData();
+                                formData.append('identification', identification);
+                                formData.append('full_name', full_name);
+                                formData.append('typeExam', typeExam);
+                                formData.append('idExam',idExam);
+                                formData.append('capture', canvas.toDataURL('image/png'));
+                                // Envía la captura de pantalla a Django mediante AJAX
+                                var xhr = new XMLHttpRequest();
+                                xhr.open('POST', '/exam/guardar-captura/');
+                                xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');  // Ajusta esto para tu plantilla
+                                //console.log("fromData: " + formData);
+                                xhr.send(formData);
+                            }})
+
+                            // Reproduce el sonido
+                            // const audio = new Audio("/static/sounds/camara_5.mp3");
+                            // audio.play();
+                            console.log("Captura de pantalla realizada");
+
+                            // Reinicia el temporizador
+                            //resetTimer();
+                            //reconnect();
+                        }
+
+                        /*ws.onclose = function(evt) {
+                            $("#resImg").attr("src", "images/colornegro.jpg");
+                            $("#estado").text("Transmisión interrumpida");
+                            if (timeoutId) {
+                                clearTimeout(timeoutId);
+                            }
+                        };*/
+                        
+                        // Función para reconectar el WebSocket
+                        
+
+                        if (ws.onopen) {
+                            $("#estado").text("Trasmitiendo");
+                        }
+                        if (!ws.onopen) {
+                            $("#estado").text("Esperando Video");
+                        }
+
+
+                        /*ws.onclose = function(evt){
                             $("#resImg").attr("src", "images/colornegro.jpg");
                             $("#estado").text("Transmisión interrumpida");
                             console.log("Connection close.");
@@ -72,6 +169,35 @@
                         if (!ws.onopen){
                             $("#estado").text("Esperando Video");
                         }
+
+                        function capturaDePantalla() {
+                            var element = document.getElementById("capture");
+                            var identification = document.getElementById('identification').value;
+                            var full_name = document.getElementById('full_name').value;
+                            var typeExam = document.getElementById('typeExam').value;
+                            var idExam = document.getElementById('idExam').value;
+                            // Realiza la lógica para capturar la pantalla aquí
+                            html2canvas(element, {
+                            onrendered (canvas) { 
+                                var formData = new FormData();
+                                formData.append('identification', identification);
+                                formData.append('full_name', full_name);
+                                formData.append('typeExam', typeExam);
+                                formData.append('idExam',idExam);
+                                formData.append('capture', canvas.toDataURL('image/png'));
+                                // Envía la captura de pantalla a Django mediante AJAX
+                                var xhr = new XMLHttpRequest();
+                                xhr.open('POST', '/exam/guardar-captura/');
+                                xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');  // Ajusta esto para tu plantilla
+                                //console.log("fromData: " + formData);
+                                xhr.send(formData);
+                            }})
+                            console.log("Captura de pantalla realizada");
+
+                            // Reproduce el sonido
+                            // const audio = new Audio("/static/sounds/camara_5.mp3");
+                            // audio.play();
+                        }*/
                     </script>
                 </div>
             </div>
@@ -107,7 +233,12 @@
                 //console.log("fromData: " + formData);
                 xhr.send(formData);
             }})
+            // Reproduce el sonido
+            const audio = new Audio("/static/sounds/camara_5.mp3");
+            audio.play();
         }
     });
+    ///Captura Automatica
+    
 </script>
 {% endblock %}

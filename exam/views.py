@@ -3,6 +3,7 @@ from os import path
 import pytz
 import base64
 import json
+#from PIL import Image
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseServerError, FileResponse
 from django.shortcuts import render, redirect
@@ -12,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import View
 from django.core.paginator import Paginator, Page
+from django.http import JsonResponse  # Añade esta línea al principio del archivo
 #import playsound
 #import simpleaudio as sa
 from datetime import date, datetime
@@ -246,9 +248,9 @@ def videoStream(request):
         print("linea 213: videoStream-e: "+str(e))
         return render(request, 'home.html', {'message' : e,'company':company_user})
 
-
-    print("line 266 - user: "+ str(iduser))
-    print("line 267 - idExam: "+ str(idExam))
+#def createPDF(iduser,idExam):
+    print("line 251 - user: "+ str(iduser))
+    print("line 252 - idExam: "+ str(idExam))
     try:
         print("linea 269 generate_pdf: "+str(iduser))
         company_user = Company.objects.filter(user_id=iduser).first()
@@ -265,12 +267,13 @@ def videoStream(request):
         print("line 281 - patient: "+str(examPatient.type_exam))
         nombre_pdf = str(patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador() + '.pdf')
         print("linea 283 - nombre del PDF: " + nombre_pdf)
-        print("linea 284 - PDF_SAVE: " + settings.PDF_SAVE_ROOT)
-    ##    ruta_pdf = settings.MEDIA_EXAM_USUARIOS_ROOT +request.user.username+'/'+identification+'_'+dateNowEcuador()+'/'+identification+'_EXAM_'+dateNowEcuador()+".pdf"
-        ruta_pdf = settings.PDF_SAVE_ROOT + username + '/' + idExam + '_' + patient.identification + '_' +str(examPatient.type_exam) + '_' + dateNowEcuador() + '/' + patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador() + '.pdf'
+        print("linea 284 - PDF_SAVE: " + settings.MEDIA_EXAM_PDF)
+    ##  ruta_pdf = settings.MEDIA_EXAM_USUARIOS_ROOT +request.user.username+'/'+identification+'_'+dateNowEcuador()+'/'+identification+'_EXAM_'+dateNowEcuador()+".pdf"
+        ruta_pdf = settings.MEDIA_EXAM_PDF + request.user.username + '/' + idExam + '_' + patient.identification + '_' +str(examPatient.type_exam) + '_' + dateNowEcuador() + '/' + patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador() + '.pdf'
         print("linea 287 ruta_pdf: "+ str(ruta_pdf))
         #imagenes = [os.path.join(ruta_imagenes, f) for f in os.listdir(ruta_imagenes) if os.path.isfile(os.path.join(ruta_imagenes, f))]
-        print("linea 289 - EXAMS_SAMPLE_ROOT: " + settings.EXAMS_SAMPLE_ROOT)
+        print("linea 289 - MEDIA_EXAM_PDF: " + settings.MEDIA_EXAM_PDF)
+
         #imagenes = [archivo for archivo in os.listdir(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam +'_' + patient.identification + '_'+ str(examPatient.type_exam) +'_'+ dateNowEcuador()) if archivo.endswith(".jpg")]
         imagenes = []
         list_img_select = ExamSample.objects.filter(patientexam=idExam,select = 1)
@@ -306,12 +309,22 @@ def videoStream(request):
         return render(request, 'reports/examsSelect.html', {'message' : e,'company':company_user})
 
 #Renderiza el HTML para Crear el PDF
-def render_to_pdf(template_src, context_dict={}):
+def render_to_pdf(template_src,iduser, context_dict={}):
+    ##Imagen de Marca de AGUA
+    #company_user = Company.objects.filter(user_id=request.user.id).first()
+    company = Company.objects.get(user_id=iduser)
+    logo = company.logo #settings.STATIC_IMG_URL + 'noLogo.jpg'
+    logoUrl = settings.MEDIA_ROOT +'/' + str(logo)
+    print("314 logoUrl-renderToPDF: "+str(logoUrl))
+    
+
     template = get_template(template_src)
     html  = template.render(context_dict)
     result = BytesIO()
     pdf = pisa.pisaDocument(BytesIO(html.encode("utf-8")), result,encoding='utf-8')
     if not pdf.err:
+        #image = Image.open(logoUrl)
+        #pdf.add_watermark(image=image,position='center',opacity=0.5)
         return HttpResponse(result.getvalue(), content_type='application/pdf')
     return None
 
@@ -327,8 +340,13 @@ class ReportExam01(View):
         patientExam = PatientExam.objects.filter(id=idExam).first()
         #Ruta donde se encuentran las imágenes
         #print("line 322 - examPatient.type_exam: " +str(examPatient.type_exam))
-        ruta_dir_pdf = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
+        #RUTA Y CODIGO ANTINGUO PDF E IMAGEN
+        #ruta_dir_pdf = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
+        #rutaImg = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
+        #RUTA Y CODIGO NUEVO PDF E IMAGEN
+        ruta_dir_pdf = str(settings.MEDIA_EXAM_PDF + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
         rutaImg = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
+
         #rutaImg = str('media/exams/usuario/'+ username + '/' + idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
         print("linea 327: rutaImg: "+str(rutaImg))
         #nombre_pdf = str(identification + '_EXAM_'+ dateNowEcuador()+'.pdf')
@@ -380,16 +398,17 @@ class ReportExam01(View):
             'rutaImg':rutaImg
         }
         #request_path = request.path
-        print("line 375")
         #print(request_path)
         # Guarda el PDF en la ruta especificada
-        
-        pdf = render_to_pdf('reports/reportExam01.html', data)
-        print("line 375" + str(pdf))
+        print("line 402: "+str(iduser))
+        pdf = render_to_pdf('reports/reportExam01.html', iduser, data)
+        print("line 404" + str(pdf))
         if pdf:
-            print("line 382")
+            print("line 406")
+            print("line 407 settings.BASE_DIR: "+str(settings.BASE_DIR))
             nombrePDF = idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador()+'.pdf'
-            ruta_pdf = os.path.join(ruta_dir_pdf, nombrePDF)
+            ruta_pdf = os.path.join(str(settings.BASE_DIR) + ruta_dir_pdf, nombrePDF)
+            print("line 410 ruta_pdf: " + str(ruta_pdf))
             examPatient.exam_url = ruta_dir_pdf + nombrePDF
             with open(ruta_pdf, 'wb') as f:
                 f.write(pdf.content)
@@ -416,16 +435,16 @@ def examsSelect(request):
 
             idExam = request.POST.get('idExam')
             diagnostic_general = request.POST.get('diagnostic_general')
-            print("POST - line: 409: "+str(idExam))
-            print("POST - linea 410: ")
-            print("POST - linea 411: "+str(diagnostic_general))
+            print("POST - line: 429: "+str(idExam))
+            print("POST - linea 430: ")
+            print("POST - linea 431: "+str(diagnostic_general))
             #listSamplesExam = request.POST.getlist('listSamplesExam')
             select_value = request.POST.getlist('select')
-            #print("select_value - linea 239: " + str(select_value))
+            print("select_value - linea 434: " + str(select_value))
             
             #Valida si es mayor a 9 imagenes seleccionadas
-            if len(select_list) > 9:
-                print("select_list: " + str(select_list))
+            """if len(select_list) > 9:
+                print("select_list line 438: " + str(select_list))
                 print("No puede seleccionar más de 9 elementos")
                 message = "No puede seleccionar más de 9 elementos"
                 print("linea 419: GET examsSelect")
@@ -446,7 +465,7 @@ def examsSelect(request):
                             'diagnostic_general': diagnostic_general,
                             'message' : message,
                 }
-                return render(request, 'reports/examsSelect.html', context)
+                return render(request, 'reports/examsSelect.html', context)"""
 
             # Create List for Select
             for row in select_value:
@@ -605,7 +624,7 @@ def abrir_pdf(request, exam_id):
     exam = PatientExam.objects.get(id=exam_id)
     #pdf_url = exam.exam_url
     #exam = get_object_or_404(PatientExam, id=exam_id)
-    file_path = exam.exam_url  # Obtener la ruta del archivo PDF desde el campo exam_url
+    file_path = str(settings.BASE_DIR) + exam.exam_url  # Obtener la ruta del archivo PDF desde el campo exam_url
 
     # Realiza alguna validación adicional si es necesario
     return FileResponse(open(file_path, 'rb'), content_type='application/pdf')
