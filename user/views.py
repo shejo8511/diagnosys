@@ -1,3 +1,4 @@
+from django.http import JsonResponse
 from django.conf import settings
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import user_passes_test, login_required
@@ -6,7 +7,7 @@ from django.contrib.auth.models import User
 from .forms import LoginForm
 from company.forms import CompanyForm
 from user.forms import CustomUserCreationForm
-from company.models import Company, Membership
+from company.models import Company, Membership, Country, Province, City
 from exam.models import TypeExam
 from django.contrib.auth import login, logout, authenticate
 #Rest Framework
@@ -136,6 +137,27 @@ def home (request):
         print("linea 138: home"+str(e))
         return render(request, 'home.html', {'message' : e, 'company':company})
 
+def ajax_provinces_city(request,country_id):
+    listProvince = Province.objects.filter(country=country_id).order_by('name')
+    resListProvince = list(listProvince.values('id', 'name'))
+    return JsonResponse({
+        'province' : resListProvince,
+    })
+
+def ajax_provinces(request,country_id):
+    listProvince = Province.objects.filter(country=country_id).order_by('name')
+    resListProvince = list(listProvince.values('id', 'name'))
+    return JsonResponse({
+        'province' : resListProvince,
+    })
+
+def ajax_citys(request,province_id):
+    listCity = City.objects.filter(province=province_id).order_by('name')
+    resListCity = list(listCity.values('id', 'name'))
+    return JsonResponse({
+        'city' : resListCity,
+    })
+
 @login_required
 #@user_passes_test(lambda u: u.username == 'administrador', login_url='/home/')
 @transaction.atomic
@@ -144,6 +166,7 @@ def register(request):
         company_user = Company.objects.filter(user_id=request.user.id).first()
         memberships = Membership.objects.filter(enabled=1)
         memberships_list = list(memberships.values('id', 'name'))
+        country_list = Country.objects.filter(enabled=1)
         if request.method == 'POST':
             print("POST")
             user_form = CustomUserCreationForm(request.POST)
@@ -166,14 +189,14 @@ def register(request):
                     email_errors = 'El Email o Correo Electronico ya existe.'
                     print("491")
                     print("email_errors: "+email_errors)
-                    return render(request ,'register.html', {'message':email_errors,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list})
+                    return render(request ,'register.html', {'message':email_errors,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list,'country_list': country_list,})
                 resIdentification = Company.objects.filter(identification=request.POST['identification']).first()
                 print("residentification: "+str(resEmail))
                 if Company.objects.filter(identification=request.POST['identification']).first():
                     print("491")
                     identificarion_errors = 'El Numero de Identificacion ya existe.'
                     print("497")
-                    return render(request ,'register.html', {'message':identificarion_errors,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list})
+                    return render(request ,'register.html', {'message':identificarion_errors,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list,'country_list': country_list,})
                 resUserFormValid = user_form.is_valid()
                 resCompFormValid = company_form.is_valid()
                 print("resUserFormValid: "+str(resUserFormValid))
@@ -222,14 +245,14 @@ def register(request):
                         message_errUsr = user_form.errors.as_text()
                         #message_err = str(message_errUsr +'  '+ message_errCmp)
                         print('LINEA 578: ' + message_errUsr)
-                        return render(request ,'register.html', {'message':message_errUsr,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list})
+                        return render(request ,'register.html', {'message':message_errUsr,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list,'country_list': country_list,})
                     if company_form.errors:
                         message_errCmp = company_form.errors.as_text()
                         print('LINEA 582: ' + message_errCmp)
-                        return render(request ,'register.html', {'message':message_errCmp,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list})
+                        return render(request ,'register.html', {'message':message_errCmp,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list,'country_list': country_list,})
                 print('LINEA 584')
             else:
-                return render(request ,'register.html', {'message':'Las Contraseñas no conciden','user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list})
+                return render(request ,'register.html', {'message':'Las Contraseñas no conciden','user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list,'country_list': country_list,})
         else:
             print("GET")
             user_form = CustomUserCreationForm()
@@ -238,11 +261,11 @@ def register(request):
             memberships = Membership.objects.filter(enabled=1)
             memberships_list = list(memberships.values('id', 'name'))
             #print(memberships_list)
-        return render(request, 'register.html', {'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list})
+        return render(request, 'register.html', {'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list,'country_list': country_list,})
     except Exception as e:
         print('e: '+ str(e))
         print("223")
-        return render(request, 'register.html', {'message' : e,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list})
+        return render(request, 'register.html', {'message' : e,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list,'country_list': country_list,})
 
 
 @api_view(['POST'])
