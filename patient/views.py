@@ -89,8 +89,10 @@ def listPatientExam(request):
         if search_term:
             print("----search_term: "+str(search_term))
             #listPatientExam = PatientExam.objects.filter(identification=search_term | full_name=search_term).order_by('-date_exam')
-            listPatientExam = PatientExam.objects.filter(
-                Q(patient__identification__icontains=search_term) | Q(patient__full_name__icontains=search_term)
+            listPatientExam = PatientExam.objects.filter( 
+                Q(patient__identification__icontains=search_term) | 
+                Q(patient__full_name__icontains=search_term),
+                company_id__exact=company.id
             ).order_by('-date_exam')
         else:
             #listPatient = Patient.objects.filter(company_id=company.id)
