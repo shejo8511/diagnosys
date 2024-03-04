@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% if message %}
+    <div id="alert-message" class="alert alert-warning" role="alert">
+        {{ message }}
+    </div>
+{% endif %}
+<!--<h4 class="text-center" > {{company.company_name}} </h4>-->
+<div class="container">
+    <div class="card border-2 shadow rounded-3 my-5">
+        <div class="card-body p-4 p-sm-5">
+            <h4 class="text-center" >Listado de Usuarios </h4></br>
+            <div class="row">
+                <form id="search-form">
+                    <div class="input-group mb-2">
+                        <input type="text" class="form-control" name="search_term" placeholder="Usuario/Nombre/Apellido" style="max-width: 80%;">
+                        <div class="input-group-append">
+                            <button class="btn btn-primary" type="submit">Buscar</button> 
+                            <!--<button class="btn btn-info" type="submit">Refrescar</button>-->
+                        </div>
+                    </div>
+                </form>
+                <table class="table table-striped">
+                    <thead>
+                    <tr>
+                        <th scope="col">Compañia</th>
+                        <th scope="col">Identificatión</th>
+                        <th scope="col">Nombre Completo</th>
+                        <th scope="col">Fecha Registro</th>
+                        <th scope="col">Tipo Membresia</th>
+                        <th scope="col">Usuario</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                        {% for objeto in listUsuarios %}
+                        <tr>
+                            <td id="company_name">{{ objeto.company_name }}</td>
+                            <td>{{ objeto.identification }}</td>
+                            <td>{{ objeto.name }} {{ objeto.last_name }} </td>
+                            <td id="registration_date">{{ objeto.registration_date }}</td>
+                            <td>{{ objeto.membership.name }}</td>
+                            <!--<td><a href="{% url 'abrir_pdf' objeto.id %}" target="_blank">Abrir PDF</a></td>-->
+                            <td>
+                                <a href="{% url 'company_edit' company_id=objeto.id %}">{{objeto.user.username}}</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="row">
+            <div class="col">
+                {% if page.has_previous %}
+                    <a class="btn btn-primary" href="?page={{ page.previous_page_number }}">Anterior</a>
+                {% endif %}
+            </div>
+            <div class="col text-center">
+                Página {{ page.number }} de {{ page.paginator.num_pages }}
+            </div>
+            <div class="col text-right">
+                {% if page.has_next %}
+                    <a class="btn btn-primary" href="?page={{ page.next_page_number }}">Siguiente</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

@@ -194,6 +194,25 @@ def listCity(request):
 
 def listExams(request):
     pass
+#Listado de Usuarios
+@login_required
+@csrf_exempt
+def listUsers(request):
+    company = Company.objects.filter(user_id=request.user.id).first()
+    search_term = request.GET.get('search_term')
+    if company:
+        if search_term:
+            print("----search_term: "+str(search_term))
+            #listPatientExam = PatientExam.objects.filter(identification=search_term | full_name=search_term).order_by('-date_exam')
+            listUsuarios = Company.objects.filter( Q(full__name__icontains=search_term), identification=search_term, enabled=1).order_by('-date_updated')
+        else:
+            #listPatient = Patient.objects.filter(company_id=company.id)
+            listUsuarios = Company.objects.filter(enabled=1).order_by('-date_updated')
+        paginator = Paginator(listUsuarios, 10)  # Especifica el número de elementos por página
+        page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
+        page = paginator.get_page(page_number)  # Obtiene la página solicitada
+        context = {'listUsuarios':listUsuarios,'company':company,'page':page}
+        return render(request,'listUsers.html',context)
 
 @login_required
 @csrf_exempt

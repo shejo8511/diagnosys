@@ -17,5 +17,6 @@ urlpatterns =[
     #path('ajax/ajax_provinces2/<int:id>',views.ajax_provinces,name="ajax_provinces2"),
     path('company/company_edit/<int:company_id>/ajax_provinces/<int:country_id>', views.ajax_provinces, name='ajax_provinces'),
     path('company/company_edit/<int:company_id>/ajax_citys/<int:province_id>', views.ajax_citys, name='ajax_cities'),
+    path('listUsers/',views.listUsers,name='listUsers'),
 ]
 
