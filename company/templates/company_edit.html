@@ -6,118 +6,6 @@
         {{ message }}
     </div>
   {% endif %}
-  <script>
-    window.onload = function(){
-    
-      let selectorCountry = document.querySelector("#country");
-      selectorCountry.addEventListener('change',function(){
-
-          let country = selectorCountry.value;
-          if(country == "no_country"){
-              removeChilds(document.getElementById('province'));
-          }
-          else{
-              ajax_request_province(country);
-          }
-      });
-
-      function ajax_request_province(country_id){
-          var xhttp = new XMLHttpRequest();
-          xhttp.onreadystatechange = function() {
-          if (this.readyState == 4 && this.status == 200) {
-            console.log(this.responseText);
-            res = JSON.parse(this.responseText)
-            provinces = res.province;
-            removeChilds(document.getElementById('province'));
-            removeChilds(document.getElementById('city'));
-            if (provinces.length > 0) { // Si la lista de provincias no está vacía
-              add_option_province('0', 'Seleccione la provincia');
-              add_option_city('0', 'Seleccione la ciudad');
-              for (const province of provinces) {
-                  add_option_province(province.id, province.name);
-              }
-            } else { // Si la lista de provincias está vacía
-              add_option_province('0', 'Seleccione la provincia'); // Agrega la opción predeterminada
-              add_option_city('0', 'Seleccione la ciudad'); // Agrega la opción predeterminada
-            }
-          }
-        };
-        xhttp.open("GET", `ajax_provinces/${country_id}`, true);
-        xhttp.send();
-      }
-      
-      function add_option_province(val,text){
-        var sel = document.getElementById('province');
-            
-        // create new option element
-        var opt = document.createElement('option');
-
-        // create text node to add to option element (opt)
-        opt.appendChild( document.createTextNode(text) );
-
-        // set value property of opt
-        opt.value = val; 
-
-        // add opt to end of select box (sel)
-        sel.appendChild(opt); 
-      }
-
-
-      let selectorProvince = document.querySelector("#province");
-      selectorProvince.addEventListener('change',function(){
-
-          let province = selectorProvince.value;
-          if(province == "no_province"){
-              removeChilds(document.getElementById('city'));
-          }
-          else{
-              ajax_request_city(province);
-          }
-      });
-
-      function ajax_request_city(province_id){
-          var xhttp = new XMLHttpRequest();
-          xhttp.onreadystatechange = function() {
-          if (this.readyState == 4 && this.status == 200) {
-            res = JSON.parse(this.responseText)
-            citys = res.city;
-            removeChilds(document.getElementById('city'));
-            if (citys.length > 0) { // Si la lista de provincias no está vacía
-              add_option_city('0', 'Seleccione la ciudad');
-              for (const city of citys) {
-                  add_option_city(city.id, city.name);
-              }
-            } else { // Si la lista de provincias está vacía
-              add_option_city('0', 'Seleccione la ciudad'); // Agrega la opción predeterminada
-            }
-          }
-        };
-        xhttp.open("GET", `ajax_citys/${province_id}`, true);
-        xhttp.send();
-      }
-
-      function add_option_city(val,text){
-        var sel = document.getElementById('city');
-          
-        // create new option element
-        var opt = document.createElement('option');
-
-        // create text node to add to option element (opt)
-        opt.appendChild( document.createTextNode(text) );
-
-        // set value property of opt
-        opt.value = val; 
-
-        // add opt to end of select box (sel)
-        sel.appendChild(opt); 
-      }
-
-    }
-    var removeChilds = function (node) {
-        var last;
-        while (last = node.lastChild) node.removeChild(last);
-    };
-  </script>
   <div class="container">
     <div class="row">
       <!--<div class="col-sm-9 col-md-7 col-lg-12 mx-auto">-->
@@ -225,5 +113,132 @@
       <!--</div>-->
     </div>
   </div>
-  
+  <script>
+    let selectorProvinceState = document.querySelector("#province");
+    let selectorCityState = document.querySelector("#city");
+    selectorProvinceState.disabled=true;
+    selectorCityState.disabled=true;
+    window.onload = function(){
+    
+      let selectorCountry = document.querySelector("#country");
+      selectorCountry.addEventListener('change',function(){
+          let country = selectorCountry.value;
+          if(country == "no_country"){
+              removeChilds(document.getElementById('province'));
+              removeChilds(document.getElementById('city'));
+              add_option_province('0', 'Seleccione la Provincia');
+              add_option_city('0', 'Seleccione la Ciudad');
+              selectorProvinceState.disabled=true;
+              selectorProvinceState.disabled=true;
+          }
+          else{
+              ajax_request_province(country);
+              selectorProvinceState.disabled=true;
+              selectorCityState.disabled=true;
+          }
+      });
+
+      function ajax_request_province(country_id){
+          var xhttp = new XMLHttpRequest();
+          xhttp.onreadystatechange = function() {
+          if (this.readyState == 4 && this.status == 200) {
+            console.log(this.responseText);
+            res = JSON.parse(this.responseText)
+            provinces = res.province;
+            removeChilds(document.getElementById('province'));
+            removeChilds(document.getElementById('city'));
+            if (provinces.length > 0) { // Si la lista de provincias no está vacía
+              add_option_province('0', 'Seleccione la Provincia');
+              add_option_city('0', 'Seleccione la Ciudad');
+              for (const province of provinces) {
+                  add_option_province(province.id, province.name);
+                  selectorProvinceState.disabled=false;
+              }
+            } else { // Si la lista de provincias está vacía
+              add_option_province('0', 'Seleccione la Provincia'); // Agrega la opción predeterminada
+              add_option_city('0', 'Seleccione la Ciudad'); // Agrega la opción predeterminada
+              selectorProvinceState.disabled=true;
+              selectorCityState.disabled=true;
+            }
+          }
+        };
+        xhttp.open("GET", `ajax_provinces/${country_id}`, true);
+        xhttp.send();
+      }
+      
+      function add_option_province(val,text){
+        var sel = document.getElementById('province');
+            
+        // create new option element
+        var opt = document.createElement('option');
+
+        // create text node to add to option element (opt)
+        opt.appendChild( document.createTextNode(text) );
+
+        // set value property of opt
+        opt.value = val; 
+
+        // add opt to end of select box (sel)
+        sel.appendChild(opt); 
+      }
+
+      let selectorProvince = document.querySelector("#province");
+      selectorProvince.addEventListener('change',function(){
+
+          let province = selectorProvince.value;
+          if(province == "no_province"){
+              removeChilds(document.getElementById('city'));
+              selectorCityState.disabled=true;
+          }
+          else{
+              ajax_request_city(province);
+              selectorCityState.disabled=false;
+          }
+      });
+
+      function ajax_request_city(province_id){
+          var xhttp = new XMLHttpRequest();
+          xhttp.onreadystatechange = function() {
+          if (this.readyState == 4 && this.status == 200) {
+            res = JSON.parse(this.responseText)
+            citys = res.city;
+            removeChilds(document.getElementById('city'));
+            if (citys.length > 0) { // Si la lista de provincias no está vacía
+              add_option_city('0', 'Seleccione la Ciudad');
+              for (const city of citys) {
+                  selectorCityState.disabled=false;
+                  add_option_city(city.id, city.name);
+              }
+            } else { // Si la lista de provincias está vacía
+              add_option_city('0', 'Seleccione la Ciudad'); // Agrega la opción predeterminada
+              selectorCityState.disabled=true;
+            }
+          }
+        };
+        xhttp.open("GET", `ajax_citys/${province_id}`, true);
+        xhttp.send();
+      }
+
+      function add_option_city(val,text){
+        var sel = document.getElementById('city');
+          
+        // create new option element
+        var opt = document.createElement('option');
+
+        // create text node to add to option element (opt)
+        opt.appendChild( document.createTextNode(text) );
+
+        // set value property of opt
+        opt.value = val; 
+
+        // add opt to end of select box (sel)
+        sel.appendChild(opt); 
+      }
+
+    }
+    var removeChilds = function (node) {
+        var last;
+        while (last = node.lastChild) node.removeChild(last);
+    };
+  </script>
 {% endblock %}

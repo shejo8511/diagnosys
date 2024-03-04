@@ -2,7 +2,7 @@ import json
 from django.http import JsonResponse
 from django.conf import settings
 from django.shortcuts import render, redirect
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator, Page
@@ -194,25 +194,31 @@ def listCity(request):
 
 def listExams(request):
     pass
+
 #Listado de Usuarios
 @login_required
 @csrf_exempt
 def listUsers(request):
     company = Company.objects.filter(user_id=request.user.id).first()
-    search_term = request.GET.get('search_term')
-    if company:
-        if search_term:
-            print("----search_term: "+str(search_term))
-            #listPatientExam = PatientExam.objects.filter(identification=search_term | full_name=search_term).order_by('-date_exam')
-            listUsuarios = Company.objects.filter( Q(full__name__icontains=search_term), identification=search_term, enabled=1).order_by('-date_updated')
-        else:
-            #listPatient = Patient.objects.filter(company_id=company.id)
-            listUsuarios = Company.objects.filter(enabled=1).order_by('-date_updated')
-        paginator = Paginator(listUsuarios, 10)  # Especifica el número de elementos por página
-        page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
-        page = paginator.get_page(page_number)  # Obtiene la página solicitada
-        context = {'listUsuarios':listUsuarios,'company':company,'page':page}
-        return render(request,'listUsers.html',context)
+    if not request.user.is_staff:
+        context = {'message': "No tienes permisos para acceder a esta página."}
+        return redirect('home')
+        #return render(request,'home',context)
+    else:
+        search_term = request.GET.get('search_term')
+        if company:
+            if search_term:
+                print("----search_term: "+str(search_term))
+                #listPatientExam = PatientExam.objects.filter(identification=search_term | full_name=search_term).order_by('-date_exam')
+                listUsuarios = Company.objects.filter( Q(full__name__icontains=search_term), identification=search_term, enabled=1).order_by('-date_updated')
+            else:
+                #listPatient = Patient.objects.filter(company_id=company.id)
+                listUsuarios = Company.objects.filter(enabled=1).order_by('-date_updated')
+            paginator = Paginator(listUsuarios, 10)  # Especifica el número de elementos por página
+            page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
+            page = paginator.get_page(page_number)  # Obtiene la página solicitada
+            context = {'listUsuarios':listUsuarios,'company':company,'page':page}
+            return render(request,'listUsers.html',context)
 
 @login_required
 @csrf_exempt
@@ -227,13 +233,15 @@ def company_edit(request, company_id):
         if request.method == 'POST':
             print("POST")
             company_form = CompanyForm(request.POST,request.FILES, instance=company)
-            
             user_form = CustomUserChangeForm(request.POST, instance=user)
+            print('user_form:'+str(user_form))
             if company_form.is_valid() and user_form.is_valid():
                 company = company_form.save(commit=False)  # Evita guardar de inmediato
                 company.country = company_form.cleaned_data['country']
                 company.province = company_form.cleaned_data['province']
                 company.city = company_form.cleaned_data['city']
+                user = user_form.save(commit=False)  # Evita guardar de inmediato
+                user.set_password(user_form.cleaned_data['password1'])  # Encripta la contraseña
                 company_form.save()
                 user_form.save()
                 # Redirigir a una página de éxito o realizar cualquier otra acción necesaria
