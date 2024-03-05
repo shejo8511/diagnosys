@@ -267,7 +267,6 @@ def register(request):
         print("223")
         return render(request, 'register.html', {'message' : e,'user_form': user_form, 'company_form': company_form,'company':company_user,'memberships_list':memberships_list,'country_list': country_list,})
 
-
 @api_view(['POST'])
 def login_view(request):
     print("linea 706: login_view")
