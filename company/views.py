@@ -9,6 +9,7 @@ from django.core.paginator import Paginator, Page
 from .models import Company, Membership, Country, Province, City
 from .forms import CompanyForm, MembershipForm, CountryForm, ProvinceForm, CityForm
 from user.forms import CustomUserChangeForm
+from django.db.models import Q
 
 # Create your views here.
 @login_required
@@ -210,7 +211,10 @@ def listUsers(request):
             if search_term:
                 print("----search_term: "+str(search_term))
                 #listPatientExam = PatientExam.objects.filter(identification=search_term | full_name=search_term).order_by('-date_exam')
-                listUsuarios = Company.objects.filter( Q(full__name__icontains=search_term), identification=search_term, enabled=1).order_by('-date_updated')
+                listUsuarios = Company.objects.filter( 
+                    Q(company_name__icontains=search_term) | 
+                    Q(identification__icontains=search_term), 
+                    enabled=1).order_by('-date_updated')
             else:
                 #listPatient = Patient.objects.filter(company_id=company.id)
                 listUsuarios = Company.objects.filter(enabled=1).order_by('-date_updated')
