@@ -89,7 +89,7 @@
 
                         function handlePause() {
                             // Aquí puedes realizar acciones cuando el video se pausa automáticamente
-                            takeScreenshot();
+                            //takeScreenshot();
                             console.log('El video se ha pausado automáticamente');
                         }
 
@@ -192,10 +192,11 @@
     var typeExam = document.getElementById('typeExam').value;
     var idExam = document.getElementById('idExam').value;
     // Capturar pantalla al presionar la tecla "c"
-    document.addEventListener('click', function(event) {
+    //document.addEventListener('click', function(event) {
+    document.addEventListener('keydown', function(event) {
         //console.log("addEventListener");
         //var element = document.body;
-        //if (event.key === 'c') {
+        if (event.key === 'c') {
             console.log("dentro del if c");
             html2canvas(element, {
             onrendered (canvas) { 
@@ -215,7 +216,7 @@
             // Reproduce el sonido
             const audio = new Audio("/static/sounds/camara_5.mp3");
             audio.play();
-        //}
+        }
     });
     ///Captura Automatica
     
