@@ -5,7 +5,7 @@ from django.conf import settings
 
 # Entidad Ficha Pasiente Examen
 class Patient(models.Model):
-    full_name = models.CharField(verbose_name='Nombres',max_length=100)
+    full_name = models.CharField(verbose_name='Nombres',max_length=1000)
     identification = models.CharField(verbose_name='Identificacion',max_length=10)
     company = models.ForeignKey(Company,verbose_name='Empresa',on_delete=models.PROTECT)
     birthday = models.DateField(blank=True, null=True)
@@ -27,7 +27,7 @@ class PatientExam(models.Model):
     type_exam = models.ForeignKey(TypeExam,verbose_name='Tipo Examen',on_delete=models.PROTECT)
     company = models.ForeignKey(Company,verbose_name='Empresa',on_delete=models.PROTECT)
     date_exam = models.DateField(blank=True, null=True)
-    exam_url = models.CharField(verbose_name='Url-PDF',max_length=5000,blank=True, null=True)
+    exam_url = models.CharField(verbose_name='Url-PDF',max_length=10000,blank=True, null=True)
     diagnostic_general = models.CharField(verbose_name="Diagnostico General", max_length=2500, blank=True, null=True, default="")
     # Log
     create_by = models.ForeignKey(to=settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='patex_create_by', null=True)
@@ -48,10 +48,10 @@ class ExamSample(models.Model):
     patientexam = models.ForeignKey(PatientExam,verbose_name='Muestras del Paciente',on_delete=models.PROTECT)
     company = models.ForeignKey(Company,verbose_name='Compania',on_delete=models.PROTECT)
     url_folder_sample = models.CharField(verbose_name='Url-Muestra PNG',max_length=5000)
-    sample_url = models.ImageField(blank=True, null=True,verbose_name='Url-Muestra PNG')
+    sample_url = models.ImageField(blank=True, null=True,verbose_name='Url-Muestra PNG',max_length=255)
     save_date = models.DateField(blank=True, null=True)
     select = models.BooleanField(default=False)
-    diagnostic = models.CharField(verbose_name="Diagnostico", max_length=2500, blank=True, null=True, default="")
+    diagnostic = models.CharField(verbose_name="Diagnostico", max_length=1000, blank=True, null=True, default="")
     # Log
     create_by = models.ForeignKey(to=settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='patexmt_create_by', null=True)
     date_creation = models.DateTimeField(auto_now=True,null=True)
