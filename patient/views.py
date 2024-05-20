@@ -17,6 +17,11 @@ def consultPatient(id):
     patient = Patient.objects.get(id=id)
     return patient
 
+# Consulta de Pacientes
+def consultTypeExamen(name):
+    typeExam = TypeExam.objects.get(name=name)
+    return typeExam.id
+
 # Consulta de Compania
 def consultCompany(id):
     company = Company.objects.get(id=id)
@@ -24,8 +29,34 @@ def consultCompany(id):
 
 # Consulta de Tipo Examen
 def consultTypeExam(id):
-    type_exam = TypeExam.objects.get(id=id)
-    return type_exam
+    #TypeExam(objTypeExam) 
+    objTypeExam = TypeExam.objects.get(id=id)
+    print("line 34 - patient/ -objTypeExam: " + str(objTypeExam))
+    return objTypeExam
+
+# Consulta de Tipo Examen
+def consultTypeExamName(name):
+    print("line 39 patient/ consultTypeExamName: " + name)
+    type_exam_id = TypeExam.objects.get(name=name)
+    print("line 41 - type_exam_id: "+str(type_exam_id.id))
+    return type_exam_id.id
+
+# Consulta de Tipo Examen
+def consultTypeExamId(id):
+    print("line 46: id:" + str(id)) 
+    objTypeExam = TypeExam.objects.get(id=id)
+    print("objTypeExam: " + str(objTypeExam))
+    return objTypeExam
+
+# Consulta de Tipo Examen OBJETO
+def consultTypeExamObj(name):
+    objTypeExam = TypeExam.objects.filter(name=name).values()
+    return objTypeExam
+
+# Consulta de Paciente OBJETO
+def consultPatientObj(name):
+    objPatient = Patient.objects.filter(name=name).values()
+    return objPatient
 
 # Consulta de Paciente Examen
 def consultPatientExam(id):
@@ -139,10 +170,23 @@ def createPatientExam(patient,type_exam,company,user):
 @transaction.atomic
 def savePatientImg(name,patient,typeExam,patientExam,company,url_folder_sample,sample_url,user):
     #Crear Examen Muestra
-    objExamSample = ExamSample.objects.create(name=name,patient=consultPatient(patient),type_exam=consultTypeExam(typeExam),
-                                                patientexam=consultPatientExam(patientExam),company=consultCompany(company),
-                                                url_folder_sample=url_folder_sample,sample_url=sample_url,
-                                                save_date=dateNowEcuador(),create_by_id=user,update_by_id=user)
+    try:
+        print("name: "+str(name)+" | patient: "+str(patient)+" | typeExam: "+str(typeExam) + " | patientExam: "+str(patientExam)+ " | company: "+ str(company) + " | url_folder_sample: " + str(url_folder_sample) + " | sample_url: "+ str(sample_url)+ " | user: " + str(user))
+        print("consultPatient(patient): "+ str(consultPatient(patient)))
+        #print("consultTypeExam(typeExam): "+ str(consultTypeExam(typeExam)))
+        typeExamId = consultTypeExamId(typeExam)
+        print("line 169 - typeExamId: "+str(typeExamId))
+        #print("line 170 - consultTypeExam(typeExamId): "+ consultTypeExam(typeExamId))
+        objExamSample = ExamSample.objects.create(name=name,patient=consultPatient(patient),
+                                                type_exam=consultTypeExamId(typeExam),patientexam=consultPatientExam(patientExam),
+                                                company=consultCompany(company),url_folder_sample=url_folder_sample,
+                                                sample_url=sample_url,save_date=dateNowEcuador(),
+                                                create_by_id=user,update_by_id=user)
+            
+        objExamSample.save()
+        print("line 187 - patient/ objExamSample.id: "+str(objExamSample.id))
+        return objExamSample.id
+    except Exception as e:
+        print("linea 190 patient/ - e: "+str(e))
+        return e
         
-    objExamSample.save()
-    return objExamSample.id
