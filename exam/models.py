@@ -17,6 +17,3 @@ class TypeExam(models.Model):
         verbose_name = 'Tipo Examen'
         verbose_name_plural = 'Tipos de Examenes'
         ordering = ('name',)
-    
-    def __str__(self):
-        return self.name
