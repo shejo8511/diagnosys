@@ -68,8 +68,16 @@ def dateNowEcuador():
 
 # Consulta de Tipo Examen ID
 def consultTypeExam(id):
+    print("exam/ line 71 id: "+str(id))
     type_exam = TypeExam.objects.get(id=id)
     return type_exam
+
+# Consulta de Tipo Examen ID
+def consultTypeExamIdName(id):
+    #print("exam/ line 78 id: "+str(id))
+    type_exam_name = TypeExam.objects.get(id=id)
+    #print("exam/ line 78 type_exam_name: "+type_exam_name.name)
+    return type_exam_name.name
 
 # Consulta PatientExam ID
 def consultPatientExam(id):
@@ -82,9 +90,15 @@ def consultPatientSampleExam(id):
     return patientSampleExam
 
 # Consulta de Tipo Examen Nombre
-def consultTypeExamName(name):
-    type_exam = TypeExam.objects.get(name=name)
-    return type_exam.id
+def consultTypeExamNameId(name):
+    try:
+        print("exam/ line 87 name: "+str(name))
+        type_exam = TypeExam.objects.get(name=name)
+        return type_exam.id
+    except TypeExam.DoesNotExist:
+        # No se encontró ningún tipo de examen con ese nombre
+        print("line 100 - exam/ except TypeExam.DoesNotExist:")
+        return None
 
 # Consulta de Paciente identification
 def consultPatient(identification,company):
@@ -100,7 +114,7 @@ def consultPatientObj(id):
 def listTypeExam(request):
     company = Company.objects.filter(user_id=request.user.id).first()
     if company:
-        listTypeExam = TypeExam.objects.filter(enabled=1).order_by('-name')
+        listTypeExam = TypeExam.objects.filter(enabled='t').order_by('-name')
         paginator = Paginator(listTypeExam, 10)  # Especifica el número de elementos por página
         page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
         page = paginator.get_page(page_number)  # Obtiene la página solicitada
@@ -112,7 +126,7 @@ def listTypeExam(request):
         return render(request,'type_exam/list_type_exam.html', context)
 
 @login_required
-@csrf_exempt
+#@csrf_exempt
 @transaction.atomic
 def typeExam(request):
     try:
@@ -122,7 +136,12 @@ def typeExam(request):
             type_exam_form = TypeExamForm(request.POST)
             if type_exam_form.is_valid():
                 type_exam_form.save()
-                return render(request, 'type_exam/list_type_exam.html',{'company': company_user})
+                # Recarga la lista de tipos de examen actualizada
+                listTypeExam = TypeExam.objects.filter(enabled='t').order_by('-name')
+                # Actualiza el contexto con la lista nueva
+                context = {'company': company_user, 'listTypeExam': listTypeExam}
+                #return render(request, 'type_exam/list_type_exam.html',{'company': company_user})
+                return render(request, 'type_exam/list_type_exam.html', context)
             else:
                 if type_exam_form.errors:
                     message_errMemb = type_exam_form.errors.as_text()
@@ -137,15 +156,17 @@ def typeExam(request):
 @login_required
 @csrf_exempt
 def guardar_captura(request):
+    print("======================guardar_captura============================")
     try:
         company_user = Company.objects.filter(user_id=request.user.id).first()
-        print("Dentro de Guardar-captura: linea 63")
+        print("Dentro de Guardar-captura: linea 162")
         if request.method == 'POST':
             # Obtiene los datos del Paciente
             identification = request.POST.get('identification')
-            typeExam = (request.POST.get('typeExam')).upper()
+            typeExam = (request.POST.get('typeExam'))
             idExam = (request.POST.get('idExam'))
-            print("idExam: "+idExam)
+            print("line 168 - exam/ idExam: "+str(idExam))
+            print("line 169 - exam/ typeExam: "+str(typeExam))
             # Obtiene la captura de pantalla enviada por el cliente
             captura_pantalla = request.POST.get('capture')
             # Decodifica la captura de pantalla desde Base64
@@ -155,15 +176,15 @@ def guardar_captura(request):
                 print("Si Existen")
                 num = ExamSample.objects.filter(patientexam_id=idExam).count()
                 sigNum = num + 1
-                print("line 170: sigNum: "+str(sigNum))
+                print("line 178: sigNum: "+str(sigNum))
             else:
                 sigNum = 1
-                print("Inicio-line 173: sigNum: "+str(sigNum))
+                print("Inicio-line 181: sigNum: "+str(sigNum))
             # Guarda la captura de pantalla en el sistema de archivos
             folder = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username + '/' + idExam + '_' + identification + '_'+ typeExam +'_' + dateNowEcuador())
             url = settings.MEDIA_EXAMS_USUARIOS_URL + request.user.username + '/' + idExam + '_' + identification + '_' + typeExam + '_' + dateNowEcuador()
-            print("folder: "+str(folder))
-            print("url: "+str(url))
+            #print("folder: "+str(folder))
+            #print("url: "+str(url))
             
             if not os.path.exists(folder):
                 os.makedirs(folder)
@@ -173,11 +194,15 @@ def guardar_captura(request):
                         #Nombre de la Imagen
                         name = str(sigNum) + '_' + idExam + '_' + identification + '_'+ typeExam +'_' + dateNowEcuador() + '.jpg' 
                         idPatient = consultPatient(identification,company_user.id)
-                        idTypeExam = consultTypeExamName(typeExam)
+                        idTypeExam = consultTypeExamNameId(typeExam)
+                        print("line 197 exam/ idTypeExam: "+str(idTypeExam))
                         sample_url = url +'/' + str(sigNum) + '_' + idExam + '_' + identification +'_'+ typeExam +'_'+ dateNowEcuador() +'.jpg'
+                        #print("name: "+name+" | idPatient: "+str(idPatient)+" | idTypeExam: "+str(idTypeExam)+" | idExam: "+str(idExam)+" | company_user.id: "+str(company_user.id)+" | url: "+url+" | sample_url: "+sample_url+" | request.user.id: "+str(request.user.id))
+                        #print("consultPatientObj(idPatient): " + str(consultPatientObj(idPatient)))
+                        #print("consultTypeExam(idTypeExam): " + str(consultTypeExam(idTypeExam)))
                         ResExamSample = savePatientImg(name,idPatient,idTypeExam,idExam,company_user.id,url,sample_url,request.user.id)
                         if not ResExamSample:
-                            return render(request, 'stream/videoStream.html', {'message' : e,'company':company_user})
+                            return render(request, 'stream/videoStream.html', {'message' : ResExamSample,'company':company_user})
             #else:
             #    message = "La Captura no puede Guardarse no existe la Capeta para el Cliente: "+identification + " - " + full_name
             #    return render(request ,'stream.html', {'message':message})
@@ -205,21 +230,26 @@ def videoStream(request):
             identification = request.POST.get('identification')
             birthday = request.POST.get('birthday')
             full_name = request.POST.get('full_name')
-            typeExam = request.POST.get('typeExam')
+            typeExamId = request.POST.get('typeExam')
+            #print("exam/ line 231: typeExamId: " + str(typeExamId))
+            typeExam = consultTypeExamIdName(typeExamId)
             # Crea el Paciente o devulve el paciente si existe
-            print("line 183: objPatient; ")
+            #print("exam/ line 234: typeExam: " + typeExam.upper())
             objPatient = createPatient(identification,full_name,company_user.id,birthday,request.user.id)
-            print("line 185: objPatient; "+str(objPatient))
-            print("line 186: company_user; "+str(company_user))
-            print("line 187: company_user.id; "+str(company_user.id))
+            #print("line 226: objPatient; "+str(objPatient))
+            #print("line 227: company_user; "+str(company_user))
+            #print("line 228: company_user.id; "+str(company_user.id))
+            #print("line 229: consultTypeExamName(request.POST.get('typeExam')); "+str(consultTypeExam(request.POST.get('typeExam'))))
+            #print("line 241: exam/")
             # Verfica que el paciente se creo o devuelve el id del paciente
             if objPatient:
-                print("line 190: objPatient; "+str(objPatient))
-                patientExam = createPatientExam(objPatient,typeExam,company_user.id,request.user.id)
-                print("linea 192: patientExam: "+str(patientExam))
+                #print("line 190: objPatient; "+str(objPatient))
+                patientExam = createPatientExam(objPatient,typeExamId,company_user.id,request.user.id)
+                #print("linea 192: patientExam: "+str(patientExam))
                 if os.path.isdir((settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username)):
                     #Crear Carpeta
-                    nueva_carpeta = str(str(patientExam) + '_' +request.POST.get('identification')) + '_' + str(consultTypeExam(request.POST.get('typeExam'))).upper() + '_' + dateNowEcuador()
+                    #print("exam/ line 237")
+                    nueva_carpeta = str(str(patientExam) + '_' +request.POST.get('identification')) + '_' + typeExam.upper() + '_' + dateNowEcuador()
                     #directorio = os.getcwd()  # obtiene el directorio actual
                     ruta = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username+'/', nueva_carpeta)  # une el nombre de la carpeta con el directorio
                     if not os.path.isdir(ruta):
@@ -228,12 +258,12 @@ def videoStream(request):
                         'identification':identification,
                         'birthday':birthday,
                         'full_name':full_name,
-                        'typeExam':consultTypeExam(typeExam),
+                        'typeExam':typeExam.upper(),
                         'idExam':patientExam,
                         'username':company_user}
                 return render(request, 'stream/videoStream.html',context)
         if request.method == 'GET':
-            print("linea 208: videoStream")
+            #print("linea 208: videoStream")
             #type_exams = TypeExam.objects.filter(enabled=1)
             #type_exams_list = list(type_exams.values('id', 'name'))
             #context = {
@@ -244,45 +274,45 @@ def videoStream(request):
             #return render(request, "home.html", context)
     except Exception as e:
         #company_user = Company.objects.filter(user_id=request.user.id).first()
-        print("linea 212: videoStream-company_user: "+str(company_user))
-        print("linea 213: videoStream-e: "+str(e))
+        #print("linea 212: videoStream-company_user: "+str(company_user))
+        #print("linea 213: videoStream-e: "+str(e))
         return render(request, 'home.html', {'message' : e,'company':company_user})
 
 #def createPDF(iduser,idExam):
-    print("line 251 - user: "+ str(iduser))
-    print("line 252 - idExam: "+ str(idExam))
+    #print("line 251 - user: "+ str(iduser))
+    #print("line 252 - idExam: "+ str(idExam))
     try:
-        print("linea 269 generate_pdf: "+str(iduser))
+        #print("linea 269 generate_pdf: "+str(iduser))
         company_user = Company.objects.filter(user_id=iduser).first()
         #-----------------------------
         # Ruta donde se encuentran las imágenes
         ruta_imagenes = ExamSample.objects.filter(patientexam_id=idExam).first()
         examPatient = PatientExam.objects.filter(id=idExam).first()
         patient = Patient.objects.filter(id=examPatient.patient_id).first()
-        print("line 276 - ruta_imagenes.url_folder_sample: " + str(ruta_imagenes.url_folder_sample))
+        #print("line 276 - ruta_imagenes.url_folder_sample: " + str(ruta_imagenes.url_folder_sample))
     ##    ruta_imagenes = str(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username +'/'+ identification +'_'+ dateNowEcuador())
         ruta_imagenes = str(ruta_imagenes.url_folder_sample)
         #nombre_pdf = str(identification + '_EXAM_'+ dateNowEcuador()+'.pdf')
-        print("line 280 - patient.identification: "+str(patient.identification))
-        print("line 281 - patient: "+str(examPatient.type_exam))
+        #print("line 280 - patient.identification: "+str(patient.identification))
+        #print("line 281 - patient: "+str(examPatient.type_exam))
         nombre_pdf = str(patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador() + '.pdf')
-        print("linea 283 - nombre del PDF: " + nombre_pdf)
-        print("linea 284 - PDF_SAVE: " + settings.MEDIA_EXAM_PDF)
+        #print("linea 283 - nombre del PDF: " + nombre_pdf)
+        #print("linea 284 - PDF_SAVE: " + settings.MEDIA_EXAM_PDF)
     ##  ruta_pdf = settings.MEDIA_EXAM_USUARIOS_ROOT +request.user.username+'/'+identification+'_'+dateNowEcuador()+'/'+identification+'_EXAM_'+dateNowEcuador()+".pdf"
         ruta_pdf = settings.MEDIA_EXAM_PDF + request.user.username + '/' + idExam + '_' + patient.identification + '_' +str(examPatient.type_exam) + '_' + dateNowEcuador() + '/' + patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador() + '.pdf'
-        print("linea 287 ruta_pdf: "+ str(ruta_pdf))
+        #print("linea 287 ruta_pdf: "+ str(ruta_pdf))
         #imagenes = [os.path.join(ruta_imagenes, f) for f in os.listdir(ruta_imagenes) if os.path.isfile(os.path.join(ruta_imagenes, f))]
-        print("linea 289 - MEDIA_EXAM_PDF: " + settings.MEDIA_EXAM_PDF)
+        #print("linea 289 - MEDIA_EXAM_PDF: " + settings.MEDIA_EXAM_PDF)
 
         #imagenes = [archivo for archivo in os.listdir(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam +'_' + patient.identification + '_'+ str(examPatient.type_exam) +'_'+ dateNowEcuador()) if archivo.endswith(".jpg")]
         imagenes = []
         list_img_select = ExamSample.objects.filter(patientexam=idExam,select = 1)
-        print("line 293 - list_img_select: " + str(list_img_select))
+        #print("line 293 - list_img_select: " + str(list_img_select))
         for img in list_img_select:
             print("line 295 - img: "+ str(img.id))
             objExamPatient = ExamSample.objects.get(id=img.id)
             imagenes.append([objExamPatient.name+'.jpg'])
-        print("imagenes 298: "+str(imagenes))
+        #print("imagenes 298: "+str(imagenes))
         #Remover PDF
         if os.path.exists(ruta_pdf):
             os.remove(ruta_pdf)
@@ -332,7 +362,7 @@ def render_to_pdf(template_src,iduser, context_dict={}):
 class ReportExam01(View):
 
     def getPDF(iduser,username,idExam):
-        print("get-ReportExam01")
+        print("==========get-ReportExam01=============")
         #identification = str(request.GET.get('identification'))
         ruta_imagenes = ExamSample.objects.filter(patientexam_id=idExam).first()
         examPatient = PatientExam.objects.filter(id=idExam).first()
@@ -344,11 +374,11 @@ class ReportExam01(View):
         #ruta_dir_pdf = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
         #rutaImg = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
         #RUTA Y CODIGO NUEVO PDF E IMAGEN
-        ruta_dir_pdf = str(settings.MEDIA_EXAM_PDF + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
-        rutaImg = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
+        ruta_dir_pdf = str(settings.MEDIA_EXAM_PDF + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam.name) +'_'+ dateNowEcuador()+'/')
+        rutaImg = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam.name) +'_'+ dateNowEcuador()+'/')
 
         #rutaImg = str('media/exams/usuario/'+ username + '/' + idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
-        print("linea 327: rutaImg: "+str(rutaImg))
+        print("linea 381: rutaImg: "+str(rutaImg))
         #nombre_pdf = str(identification + '_EXAM_'+ dateNowEcuador()+'.pdf')
         #ruta_pdf = settings.MEDIA_EXAM_USUARIOS_ROOT +request.user.username+'/'+identification+'_'+dateNowEcuador()+'/'+identification+'_EXAM_'+dateNowEcuador()+".pdf"
         #imagenes = [os.path.join(ruta_imagenes, f) for f in os.listdir(ruta_imagenes) if os.path.isfile(os.path.join(ruta_imagenes, f))]
@@ -382,7 +412,7 @@ class ReportExam01(View):
         logo = company.logo #settings.STATIC_IMG_URL + 'noLogo.jpg'
         #print("357 logo: "+str(logo))
         logoUrl = settings.MEDIA_ROOT +'/' + str(logo)
-        print("360 logoUrl: "+str(logoUrl))
+        print("415 logoUrl: "+str(logoUrl))
         #print("identification: " + str(identification))
         #print("*args: " + str(*args))
         
@@ -400,15 +430,15 @@ class ReportExam01(View):
         #request_path = request.path
         #print(request_path)
         # Guarda el PDF en la ruta especificada
-        print("line 402: "+str(iduser))
+        print("line 433: "+str(iduser))
         pdf = render_to_pdf('reports/reportExam01.html', iduser, data)
-        print("line 404" + str(pdf))
+        print("line 435" + str(pdf))
         if pdf:
-            print("line 406")
-            print("line 407 settings.BASE_DIR: "+str(settings.BASE_DIR))
+            print("line 437")
+            print("line 438 settings.BASE_DIR: "+str(settings.BASE_DIR))
             nombrePDF = idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador()+'.pdf'
             ruta_pdf = os.path.join(str(settings.BASE_DIR) + ruta_dir_pdf, nombrePDF)
-            print("line 410 ruta_pdf: " + str(ruta_pdf))
+            print("line 441 ruta_pdf: " + str(ruta_pdf))
             examPatient.exam_url = ruta_dir_pdf + nombrePDF
             with open(ruta_pdf, 'wb') as f:
                 f.write(pdf.content)
@@ -542,7 +572,8 @@ def examsSelect(request):
                         'identification':objPatient[0]['identification'],
                         'birthday':birthday,
                         'full_name':objPatient[0]['full_name'],
-                        'typeExam':consultTypeExam(objExamPatient[0]['type_exam_id']),
+                        #'typeExam':consultTypeExam(),
+                        'typeExam':consultTypeExamIdName(objExamPatient[0]['type_exam_id']),
                         'idExam':idExam,
                         'listSamplesExam':listSamplesExam,
                         'diagnostic_general': diagnostic_general,
