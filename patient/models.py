@@ -29,6 +29,9 @@ class PatientExam(models.Model):
     date_exam = models.DateField(blank=True, null=True)
     exam_url = models.CharField(verbose_name='Url-PDF',max_length=10000,blank=True, null=True)
     diagnostic_general = models.CharField(verbose_name="Diagnostico General", max_length=2500, blank=True, null=True, default="")
+    exam_reason = models.CharField(verbose_name="Razon del Examen", max_length=2500, blank=True, null=True, default="")
+    results = models.CharField(verbose_name="Resultados", max_length=2500, blank=True, null=True, default="")
+    additional_procedures = models.CharField(verbose_name="Procedimientos Adicionaes y/o Intervenciones terapeuticas", max_length=2500, blank=True, null=True, default="")
     # Log
     create_by = models.ForeignKey(to=settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='patex_create_by', null=True)
     date_creation = models.DateTimeField(auto_now=True,null=True)

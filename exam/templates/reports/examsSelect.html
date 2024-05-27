@@ -74,7 +74,7 @@
             <div class="col-12 align-self-start">
                 <div class="text-center">
                     {% if listSamplesExam %}
-                        <h4>Images Capturadas</h4>
+                        <h5>Muestras Capturadas</h5>
                     {% else %}
                         <h4>No existen muestras capturadas</h4>
                     {% endif %}
@@ -113,7 +113,23 @@
                         
                     </div>
                     {% if listSamplesExam %}
+                        {% if typeExam == 'GASTROSCOPIA' or typeExam == 'COLONOSCOPIA' %}
                         <div>
+                            <h5>Motivo del Examen</h5>
+                            <textarea name="exam_reason" type="text" class="form-control" placeholder="Escriba aqui el Razon del Examen" required>{{ exam_reason }}</textarea>
+                        </div>
+                        
+                        <div>
+                            <h5>Resultado</h5>
+                            <textarea name="results" type="text" class="form-control" placeholder="Escriba aqui el Resultado" required>{{ results }}</textarea>
+                        </div>
+                        <div>
+                            <h5>Procedimientos Adicionaes y/o Intervenciones terapeuticas</h5>
+                            <textarea name="additional_procedures" type="text" class="form-control" placeholder="Escriba aqui los Procedimientos Adicionaes y/o Intervenciones terapeuticas" required>{{ additional_procedures }}</textarea>
+                        </div>
+                        {% endif %}
+                        <div>
+                            <h5>Diagnostico General</h5>
                             <textarea name="diagnostic_general" type="text" class="form-control" placeholder="Escriba aqui el Diagnostico General" required>{{ diagnostic_general }}</textarea>
                         </div>
                         </br>

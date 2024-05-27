@@ -110,6 +110,10 @@ def consultPatientObj(id):
     objPatient = Patient.objects.filter(id=id).values()
     return objPatient
 
+def consultPatientExam(id):
+    objPatientExam = PatientExam.objects.get(id=id)
+    return objPatientExam
+
 @login_required
 def listTypeExam(request):
     company = Company.objects.filter(user_id=request.user.id).first()
@@ -345,7 +349,7 @@ def render_to_pdf(template_src,iduser, context_dict={}):
     company = Company.objects.get(user_id=iduser)
     logo = company.logo #settings.STATIC_IMG_URL + 'noLogo.jpg'
     logoUrl = settings.MEDIA_ROOT +'/' + str(logo)
-    print("314 logoUrl-renderToPDF: "+str(logoUrl))
+    print("352 logoUrl-renderToPDF: "+str(logoUrl))
     
 
     template = get_template(template_src)
@@ -368,6 +372,9 @@ class ReportExam01(View):
         examPatient = PatientExam.objects.filter(id=idExam).first()
         patient = Patient.objects.filter(id=examPatient.patient_id).first()
         patientExam = PatientExam.objects.filter(id=idExam).first()
+        nameTypeExam = patientExam.type_exam.name
+        #print("line 375 - patientExam.type_exam: " +str(patientExam.type_exam))
+        #print("line 376 - patientExam.type_exam.name: " +str(patientExam.type_exam.name))
         #Ruta donde se encuentran las imágenes
         #print("line 322 - examPatient.type_exam: " +str(examPatient.type_exam))
         #RUTA Y CODIGO ANTINGUO PDF E IMAGEN
@@ -376,7 +383,6 @@ class ReportExam01(View):
         #RUTA Y CODIGO NUEVO PDF E IMAGEN
         ruta_dir_pdf = str(settings.MEDIA_EXAM_PDF + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam.name) +'_'+ dateNowEcuador()+'/')
         rutaImg = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam.name) +'_'+ dateNowEcuador()+'/')
-
         #rutaImg = str('media/exams/usuario/'+ username + '/' + idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
         print("linea 381: rutaImg: "+str(rutaImg))
         #nombre_pdf = str(identification + '_EXAM_'+ dateNowEcuador()+'.pdf')
@@ -412,7 +418,7 @@ class ReportExam01(View):
         logo = company.logo #settings.STATIC_IMG_URL + 'noLogo.jpg'
         #print("357 logo: "+str(logo))
         logoUrl = settings.MEDIA_ROOT +'/' + str(logo)
-        print("415 logoUrl: "+str(logoUrl))
+        print("419 logoUrl: "+str(logoUrl))
         #print("identification: " + str(identification))
         #print("*args: " + str(*args))
         
@@ -421,7 +427,7 @@ class ReportExam01(View):
             'patientExam':patientExam,
             'logo':logoUrl,
             'company': company,
-            #'imagenes':primeros_seis_imagenes,
+            'nameTypeExam':nameTypeExam,
             #'grupos':grupos,
             #'grupos_dig':grupos_dig,
             'sample_exam':sample_exam,
@@ -436,9 +442,12 @@ class ReportExam01(View):
         if pdf:
             print("line 437")
             print("line 438 settings.BASE_DIR: "+str(settings.BASE_DIR))
-            nombrePDF = idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador()+'.pdf'
+            nombrePDF = idExam + '_' + patient.identification + '_' + str(examPatient.type_exam.name) + '_' + dateNowEcuador()+'.pdf'
             ruta_pdf = os.path.join(str(settings.BASE_DIR) + ruta_dir_pdf, nombrePDF)
             print("line 441 ruta_pdf: " + str(ruta_pdf))
+            if os.path.exists(ruta_pdf) and os.path.isfile(ruta_pdf):
+                os.remove(ruta_pdf)
+                print("======== Se borro el PDF=====")
             examPatient.exam_url = ruta_dir_pdf + nombrePDF
             with open(ruta_pdf, 'wb') as f:
                 f.write(pdf.content)
@@ -454,23 +463,41 @@ class ReportExam01(View):
 @csrf_exempt
 #@transaction.atomic
 def examsSelect(request):
-    print("examsSelect - linea 351: ")
+    print("===============line 461 examsSelect - linea 457: ========= "+str(request))
     company_user = Company.objects.filter(user_id=request.user.id).first()
+    #idExamGET = request.GET.get('idExam')
+    #print("========line 464 GET typeExamGet: ======="+str(idExamGET))
+    #objPatientExam = consultPatientExam(idExamGET)
+    #print("========line 466 GET typeExamName: ======="+str(objPatientExam.type_exam.name))
     try:
         # Process the diagnostic text
         idExam = 0
         diagnostic_list = []
         select_list = []
         if request.method == 'POST':
-
+            print("======== linea 473 POST ======")
             idExam = request.POST.get('idExam')
+            print("======== line 475 POST idExam: ======="+str(idExam))
+            objPatientExam = consultPatientExam(idExam)
+            print("======== line 475 POST objPatientExam: ======="+str(objPatientExam))
             diagnostic_general = request.POST.get('diagnostic_general')
-            print("POST - line: 429: "+str(idExam))
-            print("POST - linea 430: ")
-            print("POST - linea 431: "+str(diagnostic_general))
+            
+            if objPatientExam.type_exam.name == 'GASTROSCOPIA' or objPatientExam.type_exam.name == 'COLONOSCOPIA':
+                exam_reason = request.POST.get('exam_reason')
+                results = request.POST.get('results')
+                additional_procedures = request.POST.get('additional_procedures')
+            else:
+                exam_reason = ""
+                results = ""
+                additional_procedures = ""
+            
+            print("POST - linea 489: diagnostic_general "+str(diagnostic_general))
+            print("POST - linea 490: exam_reason = "+str(exam_reason))
+            print("POST - linea 491: results = "+str(results))
+            print("POST - linea 492: additional_procedures = "+str(additional_procedures))
             #listSamplesExam = request.POST.getlist('listSamplesExam')
             select_value = request.POST.getlist('select')
-            print("select_value - linea 434: " + str(select_value))
+            print("select_value - linea 495: " + str(select_value))
             
             #Valida si es mayor a 9 imagenes seleccionadas
             """if len(select_list) > 9:
@@ -535,13 +562,17 @@ def examsSelect(request):
                 # Actualizar el objeto en la base de datos
                 #object.status = True
                 #update_object(object)
-            print("POST - linea 454: ")
-            objPatientExam = consultPatientExam(idExam)
-            print("POST - linea 454: "+str(idExam))
-            print("POST - linea 454: "+str(objPatientExam))
+            print("POST - linea 560: ")
+            #objPatientExam = consultPatientExam(idExam)
+            #print("POST - linea 562: "+str(idExam))
+            #print("POST - linea 563: "+str(objPatientExam.type_exam_id.name))
             objPatientExam.diagnostic_general = diagnostic_general
+            objPatientExam.exam_reason = exam_reason
+            objPatientExam.results = results
+            objPatientExam.additional_procedures = additional_procedures
+
             objPatientExam.save()
-            print("line 382 - ExamSample: ")
+            print("line 570 - ExamSample: ")
             ReportExam01.getPDF(request.user.id,request.user.username,idExam)
             #print("line 383 - idExam: " + str(idExam))
             #if generate_pdf(request.user.id,request.user.username,idExam):
@@ -560,14 +591,18 @@ def examsSelect(request):
             }
             return redirect("home")
         if request.method == 'GET':
-            print("linea 419: GET examsSelect")
+            print("linea 589: GET examsSelect")
             idExam = request.GET.get('idExam')
-            print("linea 421: GET idExam: " + idExam)
+            print("linea 591: GET idExam: " + idExam)
             objExamPatient = PatientExam.objects.filter(id=idExam,company=company_user.id).values()
             objPatient = consultPatientObj(objExamPatient[0]['patient_id'])
             listSamplesExam = ExamSample.objects.filter(patientexam_id=idExam)
             birthday = objPatient[0]['birthday'].strftime('%Y-%m-%d')
             diagnostic_general = objExamPatient[0]['diagnostic_general']
+            print("linea 597: GET diagnostic_general: " + diagnostic_general)
+            exam_reason = objExamPatient[0]['exam_reason']
+            results = objExamPatient[0]['results']
+            additional_procedures = objExamPatient[0]['additional_procedures']
             context = { 'company':company_user,
                         'identification':objPatient[0]['identification'],
                         'birthday':birthday,
@@ -577,6 +612,9 @@ def examsSelect(request):
                         'idExam':idExam,
                         'listSamplesExam':listSamplesExam,
                         'diagnostic_general': diagnostic_general,
+                        'exam_reason': exam_reason,
+                        'results': results,
+                        'additional_procedures': additional_procedures,
             }
             return render(request,'reports/examsSelect.html',context)
     except Exception as e:
@@ -602,7 +640,7 @@ def saveExams(request,idExam):
 def guardar_select_diagnostic(request):
     try:
         company_user = Company.objects.filter(user_id=request.user.id).first()
-        print("Dentro de Guardar-captura: linea 63")
+        print("Dentro de Guardar-diagnostico: linea 603")
         if request.method == 'POST':
             # Obtiene los datos del Paciente
             listSamplesExam = json.loads(request.POST.get('listSamplesExam'))

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>INFORME ENDOSC&Oacute;PICO</title>
+    <title>INFORME ENDOSCÓPICO</title>
     <style>
        @page {
             background-image: url('{{ logo }}');
@@ -61,10 +61,43 @@
         </tbody>
     </table>
     <table style="width:100%" border="0.01" cellspacing="" cellpadding="5" >
+        {% if nameTypeExam == 'GASTROSCOPIA' or nameTypeExam == 'COLONOSCOPIA' %}
+            <tr>
+                <td>
+                    <h1>Motivo del Examen </h1>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <p style="font-size:14px">{{ patientExam.exam_reason }}</p>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <h1>Resultado </h1>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <p style="font-size:14px">{{ patientExam.results }}</p>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <h1>Procedimientos Adicionaes y/o Intervenciones terapeuticas </h1>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <p style="font-size:14px">{{ patientExam.additional_procedures }}</p>
+                </td>
+            </tr>
+        {% endif %}
         {% if patientExam.diagnostic_general %}
             <tr>
                 <td>
                     <h1>Diagnostico / Resultado </h1>
+                    
                 </td>
             </tr>
             <tr>
