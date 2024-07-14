@@ -41,7 +41,10 @@
     justify-content: center;
     align-items: center;
 }
-
+.grid-container {
+  display: grid;
+  grid-template-columns: 50% 50%;
+}
 </style>
 {% if message %}
     <div id="alert-message" class="alert alert-warning" role="alert">
@@ -114,23 +117,26 @@
                     </div>
                     {% if listSamplesExam %}
                         {% if typeExam == 'GASTROSCOPIA' or typeExam == 'COLONOSCOPIA' %}
-                        <div>
-                            <h5>Motivo del Examen</h5>
-                            <textarea name="exam_reason" type="text" class="form-control" placeholder="Escriba aqui el Razon del Examen" required>{{ exam_reason }}</textarea>
-                        </div>
-                        
-                        <div>
-                            <h5>Resultado</h5>
-                            <textarea name="results" type="text" class="form-control" placeholder="Escriba aqui el Resultado" required>{{ results }}</textarea>
-                        </div>
-                        <div>
-                            <h5>Procedimientos Adicionaes y/o Intervenciones terapeuticas</h5>
-                            <textarea name="additional_procedures" type="text" class="form-control" placeholder="Escriba aqui los Procedimientos Adicionaes y/o Intervenciones terapeuticas" required>{{ additional_procedures }}</textarea>
+                        <div >
+                            <div class="grid-container">
+                                <div>
+                                    <h5>Motivo del Examen</h5>
+                                    <textarea name="exam_reason" style="height: 150px" type="text" class="form-control" placeholder="Escriba aqui el Razon del Examen" required>{{ exam_reason }}</textarea>
+                                </div>
+                                <div>
+                                    <h5>Resultado</h5>
+                                    <textarea name="results" style="height: 150px" type="text" class="form-control" placeholder="Escriba aqui el Resultado" required>{{ results }}</textarea>
+                                </div>
+                            </div>
+                            <div colspan="2">
+                                <h5>Procedimientos Adicionaes y/o Intervenciones terapeuticas</h5>
+                                <textarea name="additional_procedures" style="height: 100px" type="text" class="form-control" placeholder="Escriba aqui los Procedimientos Adicionaes y/o Intervenciones terapeuticas" required>{{ additional_procedures }}</textarea>
+                            </div>
                         </div>
                         {% endif %}
                         <div>
                             <h5>Diagnostico General</h5>
-                            <textarea name="diagnostic_general" type="text" class="form-control" placeholder="Escriba aqui el Diagnostico General" required>{{ diagnostic_general }}</textarea>
+                            <textarea name="diagnostic_general" style="height: 100px" type="text" class="form-control" placeholder="Escriba aqui el Diagnostico General" required>{{ diagnostic_general }}</textarea>
                         </div>
                         </br>
                         <div class="mb-6 d-grid text-right">

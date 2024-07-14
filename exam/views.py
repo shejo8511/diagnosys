@@ -6,7 +6,7 @@ import json
 #from PIL import Image
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseServerError, FileResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 #from django.contrib.auth.models import User
@@ -156,6 +156,39 @@ def typeExam(request):
         return render(request,'type_exam/type_exam.html',{'company': company_user,'type_exam_form':type_exam_form})
     except Exception as e:
         return render(request, 'type_exam/type_exam.html', {'message' : e,'type_exam_form': type_exam_form,'company':company_user})
+
+@login_required
+@csrf_exempt
+def type_exam_edit(request, type_exam_id):
+    company = Company.objects.filter(user_id=request.user.id).first()
+    try:
+        type_exam = get_object_or_404(TypeExam, pk=type_exam_id)
+        print(" type_exam.id: " + str(type_exam.id))
+        print(" type_exam.type_exam_url: " + str(type_exam.type_exam_url))
+        if request.method == 'POST':
+            typeExamform = TypeExamForm(request.POST, request.FILES, instance=type_exam)
+            print("POST")
+            print('POST LINE 172 type_exam.type_exam_url: '+ str(type_exam.type_exam_url))
+            if typeExamform.is_valid():
+                #type_exam = typeExamform.save(commit=False)
+                type_exam.type_exam_url = typeExamform.cleaned_data['type_exam_url']
+                
+                print('POST LINE 174 typeExamform.cleaned_data[type_exam_url]: '+ str(typeExamform.cleaned_data['type_exam_url']))
+                
+                typeExamform.save()
+                return redirect('list_type_exam')
+        else:
+            print("GET")
+            type_exam_form = TypeExamForm(instance=type_exam)
+
+        context = {'type_exam_form':type_exam_form,'examlogo':type_exam.type_exam_url,'company':company}
+        print("line 181 type_exam.type_exam_url: "+str(type_exam.type_exam_url))
+        return render(request,'type_exam/type_exam_edit.html',context)
+
+    except Exception as e:
+        print("linea: 185 "+str(e))
+        context = {'message' : e,'type_exam_form':type_exam_form,'examlogo':type_exam.type_exam_url,'company':company}
+        return render(request, 'type_exam/list_type_exam.html',context)
 
 @login_required
 @csrf_exempt
@@ -373,6 +406,7 @@ class ReportExam01(View):
         patient = Patient.objects.filter(id=examPatient.patient_id).first()
         patientExam = PatientExam.objects.filter(id=idExam).first()
         nameTypeExam = patientExam.type_exam.name
+        logoExam = patientExam.type_exam.type_exam_url
         #print("line 375 - patientExam.type_exam: " +str(patientExam.type_exam))
         #print("line 376 - patientExam.type_exam.name: " +str(patientExam.type_exam.name))
         #Ruta donde se encuentran las imágenes
@@ -418,7 +452,9 @@ class ReportExam01(View):
         logo = company.logo #settings.STATIC_IMG_URL + 'noLogo.jpg'
         #print("357 logo: "+str(logo))
         logoUrl = settings.MEDIA_ROOT +'/' + str(logo)
-        print("419 logoUrl: "+str(logoUrl))
+        logoExamUrl = settings.MEDIA_ROOT +'/' + str(logoExam)
+        #print("456 logoUrl: "+str(logoUrl))
+        #print("457 logoExamUrl: "+str(logoExamUrl))
         #print("identification: " + str(identification))
         #print("*args: " + str(*args))
         
@@ -426,6 +462,7 @@ class ReportExam01(View):
             'patient': patient,
             'patientExam':patientExam,
             'logo':logoUrl,
+            'logoExam':logoExamUrl,
             'company': company,
             'nameTypeExam':nameTypeExam,
             #'grupos':grupos,

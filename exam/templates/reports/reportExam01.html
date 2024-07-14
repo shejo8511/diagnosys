@@ -3,39 +3,48 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>INFORME ENDOSCÓPICO</title>
+    <title>INFORME ENDOSC&Oacute;PICO</title>
     <style>
        @page {
             background-image: url('{{ logo }}');
             background-opacity: 0.2;
             size: a4;
-            margin: 1cm;
-            margin-bottom: 2.5cm;
+            margin: 0.5cm;
+            margin-bottom: 1.0cm;
             @frame footer_frame {           /* Another static Frame */
                 -pdf-frame-content: footer_content;
                 left: 50pt; width: 512pt; top: 772pt; height: 20pt;
             }
        }
      </style>
-    <table style="width:100%" border="0.01" cellspacing="" cellpadding="5" >
+    <table style="width:80%;border: 1px solid #959595; border-radius: 1px; padding-top: 3px; padding-left:2px; padding-right:2px; padding-bottom: 2px;" cellspacing="1" cellpadding="1" >
         <tbody>
-            <div style="text-align:right;font-size:12px">Fecha Examen: {{patientExam.date_exam}}</div>
-            <tr><td colspan="3" style="text-align:center;font-size:18px">INFORME ENDOSC&Oacute;PICO</td></tr>
+            <div style="text-align:right;font-size:10px"><b>Fecha Examen:</b> {{patientExam.date_exam|date:"d F Y"}}</div>
+            <tr><td colspan="3" style="text-align:center;font-size:14px"><b>INFORME ENDOSC&Oacute;PICO</b></td></tr>
             <tr>
-                <td rowspan="3" width="20%"><img src="{{ logo }}" width="125" height="125"></td>
-                <td width="60%" style="font-size:16px;text-align:center;">Clinica / Laboratorio: {{ company.company_name }}</td>
-                <td rowspan="3" width="20%"><img src="{{ logo }}" width="125" height="125"></td>
+                <td rowspan="3" style="text-align:center;" width="20%"><img src="{{ logo }}" width="80" height="80"></td>
+                <td width="60%" style="font-size:10px;text-align:center;"><b>Clinica / Laboratorio: </b>{{ company.company_name }}</td>
+                <td rowspan="3" style="text-align:center;" width="20%"><b>Tipo Examen </b>{{ nameTypeExam  }}</br><img src="{{ logoExam }}" width="80" height="80"></td>
             </tr>
             <tr>
-                <td style="font-size:16px;text-align:center">Dr. {{ company.name |add:' '}} {{ company.last_name  }} </td>
-            </tr>
-            <tr>
-                <td style="font-size:16px">Dir. {{ company.address }} <br/> Telf. {{ company.phone |add:' '}}</td>
+                <td style="font-size:10px;text-align:center">
+                    <b>Doctor.- </b>{{ company.name |add:' '}} {{ company.last_name  }} <br/>
+                    <b>Direccion.- </b>{{ company.address }} <br/> 
+                    <b>Telefono.- </b>{{ company.phone |add:' '}}
+                </td>
+            <!--</tr>
+            <tr>-->
+                <!--<td style="font-size:12px">Dir. {{ company.address }} <br/> Telf. {{ company.phone |add:' '}}</td>-->
             </tr>
             <tr >
-                <td style="font-size:14px;text-align:center">Ci: {{ patient.identification  }}</td>
-                <td style="font-size:14px;text-align:center">Paciente: {{ patient.full_name  }}</td>
-                <td style="font-size:14px;text-align:center">Edad: {{ patient.age  }}</td> 
+                <td style="font-size:10px;text-align:center">
+                    <b>Datos del Paciente</b></br>
+                    <b>Ci: </b>{{ patient.identification  }}</br>
+                    <b>Nombre: </b>{{ patient.full_name  }} | Edad: {{ patient.age  }}
+                    
+                </td>
+                <!--<td style="font-size:10px;text-align:center"></td>
+                <td style="font-size:10px;text-align:center"></td> -->
             </tr>
         </tbody>
     </table>
@@ -46,36 +55,41 @@
         <tbody>
             {% for objeto in sample_exam %}
                 {% if forloop.first or forloop.counter0|divisibleby:3 %}
-                    <tr>
+                <tr>
                 {% endif %}
                 
-                <td>
-                    <img class="card-img-top" src="{{rutaImg}}{{objeto.name}}" alt="{{objeto.name}}" style="width: 250; height: 150;">
-                    <p>{{objeto.diagnostic}}</p>
-                </td>
+                    <td style="font-size:10px;text-align:center;border: 1px solid #959595; border-radius: 1px; background-color: #c8c8c8;">
+                        <img class="card-img-top" src="{{rutaImg}}{{objeto.name}}" alt="{{objeto.name}}" style="width: 250; height: 150;">
+                        <p>{{objeto.diagnostic}}</p>
+                    </td>
     
                 {% if forloop.counter|divisibleby:3 or forloop.last %}
-                    </tr>
+                </tr>
                 {% endif %}
             {% endfor %}
         </tbody>
     </table>
-    <table style="width:100%" border="0.01" cellspacing="" cellpadding="5" >
+    <!--<table style="width:100%;font-size:10px;text-align:left" cellspacing="1" cellpadding="1" >-->
         {% if nameTypeExam == 'GASTROSCOPIA' or nameTypeExam == 'COLONOSCOPIA' %}
-            <tr>
+            <!--<tr>
                 <td>
-                    <h1>Motivo del Examen </h1>
+                    <div>-->
+                        <p style="font-size:14px"><b>Motivo del Examen.- </b> {{ patientExam.exam_reason }}</p>
+                    <!--</div>
                 </td>
             </tr>
             <tr>
                 <td>
-                    <p style="font-size:14px">{{ patientExam.exam_reason }}</p>
+                    <div><p style="font-size:14px">{{ patientExam.exam_reason }}</p></div>
                 </td>
             </tr>
             <tr>
-                <td>
-                    <h1>Resultado </h1>
-                </td>
+                <td>-->
+                    <div>
+                        <p style="font-size:14px"><b>Resultado.- </b> {{ patientExam.results }}</p>
+                    </div>
+                    
+                <!--</td>
             </tr>
             <tr>
                 <td>
@@ -83,37 +97,45 @@
                 </td>
             </tr>
             <tr>
-                <td>
-                    <h1>Procedimientos Adicionaes y/o Intervenciones terapeuticas </h1>
-                </td>
+                <td>-->
+                    <div>
+                        <p style="font-size:14px"><b>Procedimientos Adicionaes y/o Intervenciones terapeuticas.- </b> {{ patientExam.additional_procedures }}</p>
+                    </div>
+                <!--</td>
             </tr>
             <tr>
                 <td>
                     <p style="font-size:14px">{{ patientExam.additional_procedures }}</p>
                 </td>
-            </tr>
+            </tr>-->
         {% endif %}
         {% if patientExam.diagnostic_general %}
-            <tr>
+            <!--<tr>
                 <td>
                     <h1>Diagnostico / Resultado </h1>
                     
                 </td>
             </tr>
             <tr>
-                <td>
-                    <p style="font-size:14px">{{ patientExam.diagnostic_general }}</p>
-                </td>
-            </tr>
+                <td>-->
+                    <div>
+                        <p style="font-size:14px"><b>Diagnostico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
+                    </div>
+                    
+                <!--</td>
+            </tr>-->
         {% else %}
-            <tr>
+            <div>
+                <p style="font-size:14px"><b>Diagnostico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
+            </div>
+            <!--<tr>
                 <td>
                     <h1>Diagnostico / Resultado </h1>
                 </td>
             </tr>
             <td>
                 <p style="font-size:14px">No existe Diagnostico general ingresado</p>
-            </td>
+            </td>-->
         {% endif %}
     </table>
     <!-- Content for Static Frame 'footer_frame' -->

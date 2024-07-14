@@ -6,6 +6,7 @@ class TypeExam(models.Model):
 
     name = models.CharField(verbose_name='Nombre',max_length=50,unique=True)
     description = models.TextField(max_length=10000)
+    type_exam_url = models.ImageField(upload_to="logos/",blank=True, null=True,verbose_name='Url-Muestra PNG',max_length=255)
      # Log
     create_by = models.ForeignKey(to=settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='tyexm_create_by', null=True)
     date_creation = models.DateTimeField(auto_now=True,null=True)

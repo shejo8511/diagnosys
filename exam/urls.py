@@ -15,6 +15,7 @@ urlpatterns = [
     path('abrir_pdf/<int:exam_id>/', views.abrir_pdf, name='abrir_pdf'),
     path('type_exam/list_type_exam/', views.listTypeExam, name='list_type_exam'),
     path('type_exam/type_exam/', views.typeExam, name='type_exam'),
+    path('type_exam/type_exam_edit/<int:type_exam_id>/', views.type_exam_edit, name='type_exam_edit'),
     path('reports/examsSelect/', views.examsSelect, name='examsSelect'),
     #path('reports/examsSelect/', views.saveExams, name='saveExams'),
     path('cancel/', views.cancel, name='cancel'),

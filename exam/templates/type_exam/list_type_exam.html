@@ -20,6 +20,7 @@
                 <th scope="col">Id#</th>
                 <th scope="col">Nombre</th>
                 <th scope="col">Descripcion</th>
+                <th scope="col"></th>
             </tr>
             </thead>
             <tbody>
@@ -28,6 +29,9 @@
                     <td>{{ objeto.id }}</td>
                     <td>{{ objeto.name }}</td>
                     <td>{{ objeto.description }}</td>
+                    <td>
+                        <a href="{% url 'type_exam_edit' type_exam_id=objeto.id %}">Editar</a>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
