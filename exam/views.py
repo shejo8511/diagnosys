@@ -24,6 +24,8 @@ from company.models import Company
 from .models import TypeExam
 from patient.models import Patient, PatientExam, ExamSample
 from patient.views import createPatient, createPatientExam, savePatientImg
+#from channels.layers import get_channel_layer
+#from asgiref.sync import async_to_sync
 #PDF
 #from reportlab.pdfgen import canvas
 #from reportlab.lib.pagesizes import A4,landscape
@@ -262,6 +264,7 @@ def guardar_captura(request):
 @transaction.atomic
 def videoStream(request):
     company_user = Company.objects.filter(user_id=request.user.id).first()
+    
     try:
         if request.method == 'POST':
             identification = request.POST.get('identification')
@@ -278,6 +281,7 @@ def videoStream(request):
             #print("line 228: company_user.id; "+str(company_user.id))
             #print("line 229: consultTypeExamName(request.POST.get('typeExam')); "+str(consultTypeExam(request.POST.get('typeExam'))))
             #print("line 241: exam/")
+            
             # Verfica que el paciente se creo o devuelve el id del paciente
             if objPatient:
                 #print("line 190: objPatient; "+str(objPatient))
@@ -640,6 +644,12 @@ def examsSelect(request):
             exam_reason = objExamPatient[0]['exam_reason']
             results = objExamPatient[0]['results']
             additional_procedures = objExamPatient[0]['additional_procedures']
+            #Desconexion de Channel
+            #usuario = request.user.username
+            #channel_layer = get_channel_layer()
+            #room_group_name = request.user.username
+            #resAsync = async_to_sync(channel_layer.group_send)(room_group_name)
+            #print("********resAsync********:"+ str(resAsync))
             context = { 'company':company_user,
                         'identification':objPatient[0]['identification'],
                         'birthday':birthday,
