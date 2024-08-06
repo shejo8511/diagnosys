@@ -44,8 +44,8 @@
                 <div><h4>VideoStream <!--| <label id="estado"></label>--></h4></div>
                 <div id="capture" >
                     <img id="resImg" src="{% static '/image/colornegro.jpg' %}" style="width: 450px; height: 300px;"/>
-                    <script src="http://apps.bdimg.com/libs/jquery/2.1.1/jquery.min.js"></script>
-                    <!--<script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>-->
+                    <!--<script src="http://apps.bdimg.com/libs/jquery/2.1.1/jquery.min.js"></script>-->
+                    <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
                     <script>
                         // Obtener el elemento de video
                         const imageElement = document.getElementById('resImg'); // Obtener Username
@@ -84,13 +84,13 @@
                         function resetTimer() {
                             // Reiniciar el temporizador
                             clearTimeout(timer);
-                            timer = setTimeout(handlePause, 500); // Ajusta el tiempo de espera según tus necesidades (en milisegundos)
+                            timer = setTimeout(handlePause, 1000); // Ajusta el tiempo de espera según tus necesidades (en milisegundos)
                         }
 
                         function handlePause() {
                             // Aquí puedes realizar acciones cuando el video se pausa automáticamente
-                            //takeScreenshot();
-                            console.log('El video se ha pausado automáticamente');
+                            takeScreenshot();
+                            console.log('El video se ha pausado automáticamente line 93');
                         }
 
                         ws.onclose = function(evt){
@@ -104,30 +104,30 @@
                         };
 
                         // Obtener el elemento de video
-                        /*const video = document.getElementById('resImg');
+                        const video = document.getElementById('resImg');
                         
                         // Verificar si el video se ha detenido
                         if (video == null) {
                             // El video se ha detenido
                             //takeScreenshot();
-                            console.log('El video se ha pausado automáticamente');
+                            console.log('El video se ha pausado automáticamente line 113');
                         }
 
-                        videoElement.onpause = function() {
+                        //videoElement.onpause = function() {
                             //takeScreenshot();
-                            console.log('El video se ha pausado automáticamente');
-                        };
+                        //    console.log('El video se ha pausado automáticamente');
+                        //};
 
-                        videoElement.onended = function() {
+                        //videoElement.onended = function() {
                             //takeScreenshot();
-                            console.log('El video se ha termiando automáticamente');
-                        };
+                        //    console.log('El video se ha termiando automáticamente line 123');
+                        //};
 
                         // Agregar un evento de escucha para el evento 'pause'
-                        videoElement.addEventListener('pause', function() {
+                        //videoElement.addEventListener('pause', function() {
                             // Aquí puedes realizar acciones cuando el video se pausa automáticamente
-                            console.log('El video se ha pausado automáticamente');
-                        });*/
+                        //    console.log('El video se ha pausado automáticamente line 129');
+                        //});
 
                         /*ws.onclose = function(evt){
                             $("#resImg").attr("src", "images/colornegro.jpg");
@@ -169,6 +169,7 @@
                                 xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');  // Ajusta esto para tu plantilla
                                 //console.log("fromData: " + formData);
                                 xhr.send(formData);
+                                console.log("Guardar Captura line 173");
                             }})
                             // Reproduce el sonido
                             const audio = new Audio("/static/sounds/camara_5.mp3");
@@ -184,7 +185,7 @@
         
     </div>
 </div>
-<script>
+<!--<script>
     // Obtener la referencia al elemento que deseas capturar
     var element = document.getElementById("capture");
     var identification = document.getElementById('identification').value;
@@ -193,10 +194,10 @@
     var idExam = document.getElementById('idExam').value;
     // Capturar pantalla al presionar la tecla "c"
     //document.addEventListener('click', function(event) {
-    document.addEventListener('keydown', function(event) {
+    //document.addEventListener('keydown', function(event) {
         //console.log("addEventListener");
         //var element = document.body;
-        if (event.key === 'c') {
+        //if (event.key === 'c') {
             console.log("dentro del if c");
             html2canvas(element, {
             onrendered (canvas) { 
@@ -216,9 +217,9 @@
             // Reproduce el sonido
             const audio = new Audio("/static/sounds/camara_5.mp3");
             audio.play();
-        }
-    });
+        //}
+    //});
     ///Captura Automatica
     
-</script>
+</script>-->
 {% endblock %}
