@@ -109,7 +109,7 @@
                         // Verificar si el video se ha detenido
                         if (video == null) {
                             // El video se ha detenido
-                            //takeScreenshot();
+                            takeScreenshot();
                             console.log('El video se ha pausado automáticamente line 113');
                         }
 
@@ -141,7 +141,7 @@
                             $("#estado").text("Esperando Video");
                         }
                         // Función para tomar la captura de pantalla (igual que antes)
-                        function takeScreenshot() {
+                        //function takeScreenshot() {
                             // ... (lógica para tomar el screenshot)
                             // Obtener la referencia al elemento que deseas capturar
                             var element = document.getElementById("capture");
@@ -150,10 +150,10 @@
                             var typeExam = document.getElementById('typeExam').value;
                             var idExam = document.getElementById('idExam').value;
                             // Capturar pantalla al presionar la tecla "c"
-                            //document.addEventListener('keydown', function(event) {
+                            document.addEventListener('keydown', function(event) {
                                 //console.log("addEventListener");
                                 //var element = document.body;
-                                //if (event.key === 'c') {
+                                if (event.key === 'c') {
                             console.log("dentro del if captura");
                             html2canvas(element, {
                             onrendered (canvas) { 
@@ -174,10 +174,10 @@
                             // Reproduce el sonido
                             const audio = new Audio("/static/sounds/camara_5.mp3");
                             audio.play();
-                                //}
-                            //});
-                            ///Captura Automatica
-                        }
+                                }
+                            });
+                            
+                        //}
                     </script>
                 </div>
             </div>
