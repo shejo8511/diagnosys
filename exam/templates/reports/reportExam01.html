@@ -19,16 +19,16 @@
      </style>
     <table style="width:80%;border: 1px solid #959595; border-radius: 1px; padding-top: 3px; padding-left:2px; padding-right:2px; padding-bottom: 2px;" cellspacing="1" cellpadding="1" >
         <tbody>
-            <div style="text-align:right;font-size:10px"><b>Fecha Examen:</b> {{patientExam.date_exam|date:"d F Y"}}</div>
-            <tr><td colspan="3" style="text-align:center;font-size:14px"><b>INFORME ENDOSC&Oacute;PICO</b></td></tr>
+            <div style="text-align:right;font-size:12px"><b>Fecha Examen:</b> {{patientExam.date_exam|date:"d F Y"}}</div>
+            <tr><td colspan="3" style="text-align:center;font-size:16px"><b>INFORME ENDOSC&Oacute;PICO</b></td></tr>
             <tr>
                 <td rowspan="3" style="text-align:center;" width="20%"><img src="{{ logo }}" width="80" height="80"></td>
-                <td width="60%" style="font-size:10px;text-align:center;"><b>Clinica / Laboratorio: </b>{{ company.company_name }}</td>
-                <td rowspan="3" style="text-align:center;" width="20%"><b>Tipo Examen </b>{{ nameTypeExam  }}</br><img src="{{ logoExam }}" width="80" height="80"></td>
+                <td width="60%" style="font-size:14px;text-align:center;"><b>Clinica/Laboratorio.- </b>{{ company.company_name }}</td>
+                <td rowspan="3" style="text-align:center;" width="20%"><b>Tipo Examen.- </b>{{ nameTypeExam  }}</br><img src="{{ logoExam }}" width="80" height="80"></td>
             </tr>
             <tr>
-                <td style="font-size:10px;text-align:center">
-                    <b>Doctor.- </b>{{ company.name |add:' '}} {{ company.last_name  }} <br/>
+                <td style="font-size:14px;text-align:center">
+                    <b>Especialista.- </b>{{ company.name |add:' '}} {{ company.last_name  }} <br/>
                     <b>Direccion.- </b>{{ company.address }} <br/> 
                     <b>Telefono.- </b>{{ company.phone |add:' '}}
                 </td>
@@ -37,7 +37,7 @@
                 <!--<td style="font-size:12px">Dir. {{ company.address }} <br/> Telf. {{ company.phone |add:' '}}</td>-->
             </tr>
             <tr >
-                <td style="font-size:10px;text-align:center">
+                <td style="font-size:14px;text-align:center">
                     <b>Datos del Paciente</b></br>
                     <b>Ci: </b>{{ patient.identification  }}</br>
                     <b>Nombre: </b>{{ patient.full_name  }} | Edad: {{ patient.age  }}
@@ -58,7 +58,7 @@
                 <tr>
                 {% endif %}
                 
-                    <td style="font-size:10px;text-align:center;border: 1px solid #959595; border-radius: 1px; background-color: #c8c8c8;">
+                    <td style="font-size:12px;text-align:center;border: 1px solid #959595; border-radius: 1px; background-color: #c8c8c8;">
                         <img class="card-img-top" src="{{rutaImg}}{{objeto.name}}" alt="{{objeto.name}}" style="width: 250; height: 150;">
                         <p>{{objeto.diagnostic}}</p>
                     </td>
@@ -74,7 +74,7 @@
             <!--<tr>
                 <td>
                     <div>-->
-                        <p style="font-size:14px"><b>Motivo del Examen.- </b> {{ patientExam.exam_reason }}</p>
+                        <p style="font-size:16px"><b>Motivo del Examen.- </b> {{ patientExam.exam_reason }}</p>
                     <!--</div>
                 </td>
             </tr>
@@ -86,7 +86,7 @@
             <tr>
                 <td>-->
                     <div>
-                        <p style="font-size:14px"><b>Resultado.- </b> {{ patientExam.results }}</p>
+                        <p style="font-size:16px"><b>Resultado.- </b> {{ patientExam.results }}</p>
                     </div>
                     
                 <!--</td>
@@ -99,7 +99,7 @@
             <tr>
                 <td>-->
                     <div>
-                        <p style="font-size:14px"><b>Procedimientos Adicionaes y/o Intervenciones terapeuticas.- </b> {{ patientExam.additional_procedures }}</p>
+                        <p style="font-size:16px"><b>Procedimientos Adicionaes y/o Intervenciones terapeuticas.- </b> {{ patientExam.additional_procedures }}</p>
                     </div>
                 <!--</td>
             </tr>
@@ -119,14 +119,14 @@
             <tr>
                 <td>-->
                     <div>
-                        <p style="font-size:14px"><b>Diagnostico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
+                        <p style="font-size:16px"><b>Diagnostico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
                     </div>
                     
                 <!--</td>
             </tr>-->
         {% else %}
             <div>
-                <p style="font-size:14px"><b>Diagnostico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
+                <p style="font-size:16px"><b>Diagnostico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
             </div>
             <!--<tr>
                 <td>
@@ -138,9 +138,13 @@
             </td>-->
         {% endif %}
     </table>
+    </br></br>
+    <div><p style="text-align: center;font-weight: bold;">___________________________________</p>
+    <p style="text-align: center;font-weight: bold;font-size:14px;"> {{ company.name |add:' '}} {{ company.last_name  }} </p></div>
     <!-- Content for Static Frame 'footer_frame' -->
     <div id="footer_content">
-        <div><p style="text-align: right;font-weight: bold;">Direccion: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Telefono: {{ company.phone }}</p></div>
+        
+        <div><p style="text-align: right;font-weight: bold;font-size:12px;">Direccion: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Telefono: {{ company.phone }}</p></div>
     </div>
 </body>
 </html>
