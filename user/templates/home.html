@@ -12,7 +12,8 @@
             <h4>Datos Paciente</h4>
         </div>
         <div class="container">
-            <form method="POST" action="{% url 'videoStream' %}">
+            <!--<form method="POST" action="{% url 'videoStream' %}">-->
+            <form method="POST" action="{% url 'streamExam' %}">
                 {% csrf_token %}
                 <div class="row">
                     <div class="col-md-6 mb-3">                
