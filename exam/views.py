@@ -3,7 +3,7 @@ from os import path
 import pytz
 import base64
 import json
-#from PIL import Image
+from PIL import Image
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseServerError, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -117,6 +117,11 @@ def consultPatientExam(id):
     return objPatientExam
 
 @login_required
+@csrf_exempt
+def cancel(request):
+    return redirect('home')
+
+@login_required
 def listTypeExam(request):
     company = Company.objects.filter(user_id=request.user.id).first()
     if company:
@@ -207,9 +212,17 @@ def guardar_captura(request):
             print("line 168 - exam/ idExam: "+str(idExam))
             print("line 169 - exam/ typeExam: "+str(typeExam))
             # Obtiene la captura de pantalla enviada por el cliente
-            captura_pantalla = request.POST.get('capture')
+            captura_pantalla = request.POST.get('examvideo')
             # Decodifica la captura de pantalla desde Base64
-            imagen_decodificada = base64.b64decode(captura_pantalla.split(',')[1])
+            #imagen_decodificada = base64.b64decode(captura_pantalla.split(',')[1])
+            # Decodifica la imagen en base64
+            format, imgstr = captura_pantalla.split(';base64,')
+            imagen_decodificada = Image.open(BytesIO(base64.b64decode(imgstr)))
+
+            # Convertir la imagen a RGB si está en modo RGBA
+            if imagen_decodificada.mode == 'RGBA':
+                imagen_decodificada = imagen_decodificada.convert('RGB')
+
             sigNum = 0
             if ExamSample.objects.filter(patientexam_id=idExam):
                 print("Si Existen")
@@ -227,8 +240,26 @@ def guardar_captura(request):
             
             if not os.path.exists(folder):
                 os.makedirs(folder)
-            else:
+
+            # Guarda la imagen como un archivo .jpg
+            image_path = os.path.join(folder, f'{sigNum}_{idExam}_{identification}_{typeExam}_{dateNowEcuador()}.jpg')
+            imagen_decodificada.save(image_path, format='JPEG')
+
+            # Guarda la información relacionada en la base de datos
+            name = f'{sigNum}_{idExam}_{identification}_{typeExam}_{dateNowEcuador()}.jpg'
+            idPatient = consultPatient(identification, company_user.id)
+            idTypeExam = consultTypeExamNameId(typeExam)
+            print("line 197 exam/ idTypeExam: " + str(idTypeExam))
+            sample_url = f'{url}/{name}'
+
+            ResExamSample = savePatientImg(name, idPatient, idTypeExam, idExam, company_user.id, url, sample_url, request.user.id)
+            if not ResExamSample:
+                return render(request, 'stream/streamExam.html', {'message': ResExamSample, 'company': company_user})
+
+            return JsonResponse({'success': True})
+            """else:
                 with open(os.path.join(folder, str(sigNum) +'_'+ idExam +'_'+identification +'_'+ typeExam +'_'+ dateNowEcuador() +'.jpg'), 'wb') as f:
+                    print("imagen_codificada: "+str(imagen_decodificada))
                     if f.write(imagen_decodificada):
                         #Nombre de la Imagen
                         name = str(sigNum) + '_' + idExam + '_' + identification + '_'+ typeExam +'_' + dateNowEcuador() + '.jpg' 
@@ -241,23 +272,27 @@ def guardar_captura(request):
                         #print("consultTypeExam(idTypeExam): " + str(consultTypeExam(idTypeExam)))
                         ResExamSample = savePatientImg(name,idPatient,idTypeExam,idExam,company_user.id,url,sample_url,request.user.id)
                         if not ResExamSample:
-                            return render(request, 'stream/videoStream.html', {'message' : ResExamSample,'company':company_user})
-            #else:
-            #    message = "La Captura no puede Guardarse no existe la Capeta para el Cliente: "+identification + " - " + full_name
-            #    return render(request ,'stream.html', {'message':message})
+                            return render(request, 'stream/streamExam.html', {'message' : ResExamSample,'company':company_user})"""
+            """else:
+                message = "La Captura no puede Guardarse no existe la Capeta para el Cliente: "+identification + " - " + full_name
+                return render(request ,'stream.html', {'message':message})
             # Envía una respuesta de éxito al cliente
-            #pathSound = path.join(settings.MEDIA_ROOT_SOUNDS, 'camara_5.mp3')
-            #playsound(pathSound, use_py2=True)
-            #wave_obj = sa.WaveObject(pathSound)
-            #audio_data = bytes(wave_obj.audio_data)
-            #wave_obj.play(audio_data)
+            pathSound = path.join(settings.MEDIA_ROOT_SOUNDS, 'camara_5.mp3')
+            playsound(pathSound, use_py2=True)
+            wave_obj = sa.WaveObject(pathSound)
+            audio_data = bytes(wave_obj.audio_data)
+            wave_obj.play(audio_data)
 
-            return JsonResponse({'success': True})
+            return JsonResponse({'success': True})"""
         else:
             # Si se recibe un método de solicitud diferente, envía una respuesta de error
             return JsonResponse({'error': 'Método no permitido'}, status=405)
-    except HttpResponseServerError as message:
-        print("error: "+ str(message))
+        
+    #except HttpResponseServerError as message:
+    except Exception as e:
+        print(f"error: {str(e)}")
+        return JsonResponse({'error': str(e)}, status=500)
+        #print("error: "+ str(message))
 
 @login_required
 @csrf_exempt
@@ -378,6 +413,140 @@ def videoStream(request):
         #download_pdf(username,idExam)
     except Exception as e:
         return render(request, 'reports/examsSelect.html', {'message' : e,'company':company_user})
+
+@login_required
+@csrf_exempt
+def streamExam(request):
+    company_user = Company.objects.filter(user_id=request.user.id).first()
+    print("linea POST line 391: streamExam")
+    try:
+        if request.method == 'POST':
+            print("linea POST line 394: streamExam")
+            identification = request.POST.get('identification')
+            birthday = request.POST.get('birthday')
+            full_name = request.POST.get('full_name')
+            typeExamId = request.POST.get('typeExam')
+            #print("exam/ line 231: typeExamId: " + str(typeExamId))
+            typeExam = consultTypeExamIdName(typeExamId)
+            # Crea el Paciente o devulve el paciente si existe
+            #print("exam/ line 234: typeExam: " + typeExam.upper())
+            objPatient = createPatient(identification,full_name,company_user.id,birthday,request.user.id)
+            #print("line 226: objPatient; "+str(objPatient))
+            #print("line 227: company_user; "+str(company_user))
+            #print("line 228: company_user.id; "+str(company_user.id))
+            #print("line 229: consultTypeExamName(request.POST.get('typeExam')); "+str(consultTypeExam(request.POST.get('typeExam'))))
+            #print("line 241: exam/")
+            
+            # Verfica que el paciente se creo o devuelve el id del paciente
+            if objPatient:
+                #print("line 190: objPatient; "+str(objPatient))
+                patientExam = createPatientExam(objPatient,typeExamId,company_user.id,request.user.id)
+                #print("linea 192: patientExam: "+str(patientExam))
+                if os.path.isdir((settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username)):
+                    #Crear Carpeta
+                    #print("exam/ line 237")
+                    nueva_carpeta = str(str(patientExam) + '_' +request.POST.get('identification')) + '_' + typeExam.upper() + '_' + dateNowEcuador()
+                    #directorio = os.getcwd()  # obtiene el directorio actual
+                    ruta = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username+'/', nueva_carpeta)  # une el nombre de la carpeta con el directorio
+                    if not os.path.isdir(ruta):
+                        os.makedirs(ruta)  #crea la carpeta en la ruta especificada
+                context = { 'company':company_user,
+                        'identification':identification,
+                        'birthday':birthday,
+                        'full_name':full_name,
+                        'typeExam':typeExam.upper(),
+                        'idExam':patientExam,
+                        'username':company_user}
+                print("context: "+str(context))
+                return render(request, 'stream/streamExam.html',context)
+        if request.method == 'GET':
+            print("linea GET line 433: streamExam")
+            #type_exams = TypeExam.objects.filter(enabled=1)
+            #type_exams_list = list(type_exams.values('id', 'name'))
+            #context = {
+            #    'company': company_user,
+            #    'typeExam': type_exams_list,
+            #}
+            return redirect("home")
+            #return render(request, "home.html", context)
+    except Exception as e:
+        #company_user = Company.objects.filter(user_id=request.user.id).first()
+        #print("linea 212: videoStream-company_user: "+str(company_user))
+        #print("linea 213: videoStream-e: "+str(e))
+        return render(request, 'home.html', {'message' : e,'company':company_user})
+#def createPDF(iduser,idExam):
+    #print("line 251 - user: "+ str(iduser))
+    #print("line 252 - idExam: "+ str(idExam))
+    try:
+        #print("linea 269 generate_pdf: "+str(iduser))
+        company_user = Company.objects.filter(user_id=iduser).first()
+        #-----------------------------
+        # Ruta donde se encuentran las imágenes
+        ruta_imagenes = ExamSample.objects.filter(patientexam_id=idExam).first()
+        examPatient = PatientExam.objects.filter(id=idExam).first()
+        patient = Patient.objects.filter(id=examPatient.patient_id).first()
+        #print("line 276 - ruta_imagenes.url_folder_sample: " + str(ruta_imagenes.url_folder_sample))
+    ##    ruta_imagenes = str(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username +'/'+ identification +'_'+ dateNowEcuador())
+        ruta_imagenes = str(ruta_imagenes.url_folder_sample)
+        #nombre_pdf = str(identification + '_EXAM_'+ dateNowEcuador()+'.pdf')
+        #print("line 280 - patient.identification: "+str(patient.identification))
+        #print("line 281 - patient: "+str(examPatient.type_exam))
+        nombre_pdf = str(patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador() + '.pdf')
+        #print("linea 283 - nombre del PDF: " + nombre_pdf)
+        #print("linea 284 - PDF_SAVE: " + settings.MEDIA_EXAM_PDF)
+    ##  ruta_pdf = settings.MEDIA_EXAM_USUARIOS_ROOT +request.user.username+'/'+identification+'_'+dateNowEcuador()+'/'+identification+'_EXAM_'+dateNowEcuador()+".pdf"
+        ruta_pdf = settings.MEDIA_EXAM_PDF + request.user.username + '/' + idExam + '_' + patient.identification + '_' +str(examPatient.type_exam) + '_' + dateNowEcuador() + '/' + patient.identification + '_' + str(examPatient.type_exam) + '_' + dateNowEcuador() + '.pdf'
+        #print("linea 287 ruta_pdf: "+ str(ruta_pdf))
+        #imagenes = [os.path.join(ruta_imagenes, f) for f in os.listdir(ruta_imagenes) if os.path.isfile(os.path.join(ruta_imagenes, f))]
+        #print("linea 289 - MEDIA_EXAM_PDF: " + settings.MEDIA_EXAM_PDF)
+
+        #imagenes = [archivo for archivo in os.listdir(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam +'_' + patient.identification + '_'+ str(examPatient.type_exam) +'_'+ dateNowEcuador()) if archivo.endswith(".jpg")]
+        imagenes = []
+        list_img_select = ExamSample.objects.filter(patientexam=idExam,select = 1)
+        #print("line 293 - list_img_select: " + str(list_img_select))
+        for img in list_img_select:
+            print("line 295 - img: "+ str(img.id))
+            objExamPatient = ExamSample.objects.get(id=img.id)
+            imagenes.append([objExamPatient.name+'.jpg'])
+        #print("imagenes 298: "+str(imagenes))
+        #Remover PDF
+        if os.path.exists(ruta_pdf):
+            os.remove(ruta_pdf)
+
+        # Crear PDF
+        pdf = canvas.Canvas(ruta_pdf, pagesize=A4)
+        titulo = "Resultado de Examenes"
+        pdf.setFont("Courier", 18)
+        pdf.drawString(10, 800, titulo)
+        w, h = A4
+        xlist = [100, 150, 350]
+        ylist = [h - 5, h - 120]
+        pdf.grid(xlist, ylist)
+
+        # Guardar y cerrar el PDF
+        print("linea 314 : generate_pdf")
+        pdf.save()
+        print("linea 316 : generate_pdf")
+        return True
+        #print("linea 321 : username: "+username)
+        #print("linea 322 : idExam: "+idExam)
+        #download_pdf(username,idExam)
+    except Exception as e:
+        return render(request, 'reports/examsSelect.html', {'message' : e,'company':company_user})
+    """context = { 'company':company_user,
+                        #'identification':objPatient[0]['identification'],
+                        #'birthday':birthday,
+                        #'full_name':objPatient[0]['full_name'],
+                        #'typeExam':consultTypeExam(),
+                        #'typeExam':consultTypeExamIdName(objExamPatient[0]['type_exam_id']),
+                        #'idExam':idExam,
+                        #'listSamplesExam':listSamplesExam,
+                        #'diagnostic_general': diagnostic_general,
+                        #'exam_reason': exam_reason,
+                        #'results': results,
+                        #'additional_procedures': additional_procedures,
+            }
+    return render(request, 'stream/streamExam.html',context)"""
 
 #Renderiza el HTML para Crear el PDF
 def render_to_pdf(template_src,iduser, context_dict={}):
@@ -506,11 +675,15 @@ class ReportExam01(View):
 def examsSelect(request):
     print("===============line 461 examsSelect - linea 457: ========= "+str(request))
     company_user = Company.objects.filter(user_id=request.user.id).first()
-    #idExamGET = request.GET.get('idExam')
-    #print("========line 464 GET typeExamGet: ======="+str(idExamGET))
-    #objPatientExam = consultPatientExam(idExamGET)
-    #print("========line 466 GET typeExamName: ======="+str(objPatientExam.type_exam.name))
+    
     try:
+        # bucle que Redirige hacia el home de la aplicacion
+        action = request.GET.get('action')
+        print("action: "+str(action))
+        if action == 'cancel':
+            # Lógica para cancelar
+            return redirect('home')  # Redirige al home o realiza otra acción
+
         # Process the diagnostic text
         idExam = 0
         diagnostic_list = []
@@ -745,8 +918,3 @@ def abrir_pdf(request, exam_id):
     # Realiza alguna validación adicional si es necesario
     return FileResponse(open(file_path, 'rb'), content_type='application/pdf')
     #return redirect(pdf_url)
-
-@login_required
-@csrf_exempt
-def cancel(request):
-    return redirect('home')

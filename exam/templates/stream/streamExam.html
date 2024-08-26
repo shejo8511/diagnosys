@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% load static %}
+{% if message %}
+    <div id="alert-message" class="alert alert-warning" role="alert">
+        {{ message }}
+    </div>
+{% endif %}
+
+<div class="card mx-auto" style="width: 35rem;">
+    <div class="card-body ">
+        <div class="text-center">
+            <h4>Datos Paciente</h4>
+            <div class="container">
+                <form method="GET" action="{% url 'examsSelect' %}">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-6 mb-3">                
+                            <input id="identification" name="identification" value="{{ identification }}" type="text" class="form-control" disabled>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <input id="birthday" name="birthday" value="{{ birthday }}" type="date" class="form-control" disabled>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <input id="full_name" name="full_name" value="{{ full_name }}" type="text" class="form-control" disabled>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <input id="typeExam" name="typeExam" value="{{ typeExam }}" type="text" class="form-control" disabled>
+                        </div>
+                    </div>
+                    <input id="idExam" name="idExam" value="{{ idExam }}" type="hidden" class="form-control" >
+                    <div class="mb-3 d-grid text-center ">
+                        <form action="{% url 'home' %}" method="get">
+                            {% csrf_token %}
+                            <!--<input type="hidden" name="action" value="cancel">-->
+                            <button type="submit" class="btn btn-secondary btn-lg text-uppercase fw-bold">Cancelar</button>
+                        </form>                        
+                        
+                        <button type="submit" class="btn btn-primary btn-lg text-uppercase fw-bold" >Reporte</button>
+                    </div>
+                </form>
+            </div>
+            <video id="examvideo" autoplay playsinline src="{% static '/image/colornegro.jpg' %}" style="width: 450px; height: 300px;"></video>
+            <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
+            <script>
+                const videoElement = document.getElementById('examvideo');
+                let pauseTimeout = null;
+
+                async function startVideo() {
+                    try {
+                        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                        videoElement.srcObject = stream;
+
+                        videoElement.addEventListener('play', handlePlay);
+                        videoElement.addEventListener('pause', handlePause);
+
+                    } catch (error) {
+                        console.error('Error al acceder a la cámara: ', error);
+                        // Cambia a una imagen negra si no se puede acceder a la cámara
+                        videoElement.srcObject = null;
+                        videoElement.src = "{% static '/image/colornegro.jpg' %}";
+                    }
+                }
+
+                function handlePlay() {
+                    // Cancelar cualquier temporizador de pausa cuando se reproduce el video
+                    if (pauseTimeout) {
+                        clearTimeout(pauseTimeout);
+                        pauseTimeout = null;
+                    }
+                }
+
+                function handlePause() {
+                    // Si el video se pausa, iniciar un temporizador de 2 segundos
+                    pauseTimeout = setTimeout(() => {
+                        captureImage();
+                    }, 2000);
+                }
+
+                function captureImage() {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = videoElement.videoWidth;
+                    canvas.height = videoElement.videoHeight;
+
+                    const context = canvas.getContext('2d');
+                    context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+
+                    const dataURL = canvas.toDataURL('image/png');
+
+                    const formData = new FormData();
+                    formData.append('identification', document.getElementById('identification').value);
+                    formData.append('full_name', document.getElementById('full_name').value);
+                    formData.append('typeExam', document.getElementById('typeExam').value);
+                    formData.append('idExam', document.getElementById('idExam').value);
+                    formData.append('examvideo', dataURL);
+
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', '/exam/guardar-captura/');
+                    xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
+                    xhr.onload = function () {
+                        if (xhr.status === 200) {
+                            console.log('Captura guardada exitosamente');
+                        } else {
+                            console.error('Error al guardar la captura:', xhr.responseText);
+                        }
+                    };
+                    xhr.onerror = function () {
+                        console.error('Error de red');
+                    };
+                    xhr.send(formData);
+
+                    const audio = new Audio("/static/sounds/camara_5.mp3");
+                    audio.play();
+                }
+
+                document.addEventListener('keydown', function(event) {
+                    if (event.key === 'c') {
+                        captureImage();
+                    }
+                });
+
+                startVideo();    
+            </script>
+        </div>
+    </div>
+</div>
+{% endblock %}
