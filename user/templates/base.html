@@ -87,8 +87,8 @@
                 </li>-->
             </ul>
           <div class="navbar-nav ml-auto action-buttons mb-1">
-             <!--<a class="mr-3 btn btn-light">Usuario: {{user.username}}</a>-->
-             <a href="{% url 'company_edit' company_id=company.id %}" class="mr-3 btn btn-light">Usuario: {{user.username}}</a>
+             <a class="mr-3 btn btn-light">Usuario: {{user.username}}</a>
+             <!--<a href="{% url 'company_edit' company_id=company.id %}" class="mr-3 btn btn-light">Usuario: {{user.username}}</a>-->
               <a class="btn btn-primary" href="{% url 'signout' %}" role="button">Cerrar sesión</a>
                 <!--<div class="nav-item dropdown">
                     <a href="{% url 'signin' %}" data-toggle="dropdown" class="nav-link mr-4">Login</a>
