@@ -162,10 +162,12 @@
     </br></br>
     <div><p style="text-align: center;font-weight: bold;">___________________________________</p>
     <p style="text-align: center;font-weight: bold;font-size:14px;"> {{ company.name |add:' '}} {{ company.last_name  }} </p></div>
+    <br/>
+    <div><p style="text-align: right;font-weight: bold;font-size:12px;">Direccion: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Telefono: {{ company.phone }}</p></div>
     <!-- Content for Static Frame 'footer_frame' -->
     <div id="footer_content">
         
-        <div><p style="text-align: right;font-weight: bold;font-size:12px;">Direccion: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Telefono: {{ company.phone }}</p></div>
+        <!--<div><p style="text-align: right;font-weight: bold;font-size:12px;">Direccion: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Telefono: {{ company.phone }}</p></div>-->
     </div>
 </body>
 </html>
