@@ -17,7 +17,7 @@
             }
        }
      </style>
-    <table style="width:80%; border: 1px solid #959595; border-radius: 1px; padding: 1px;" cellspacing="0" cellpadding="4">
+    <table style="width:80%; border: 0.5px solid #959595; border-radius: 1px; padding: 1px;" cellspacing="0" cellpadding="0">
         <tbody>
             <!-- Fecha Examen -->
             <div style="text-align:right; font-size:12px; margin-bottom: 1px;">
@@ -52,17 +52,19 @@
             
             <!-- Datos del Especialista -->
             <tr>
-                <td style="font-size:12px; text-align:center;border-spacing: 0;">
+                <td style="font-size:12px; text-align:center; border-spacing: 0;">
                     <b>Especialista:</b> {{ company.name |add:' '}} {{ company.last_name }}<br/>
-                    <b>Dirección:</b> {{ company.address }}<b>Teléfono:</b> {{ company.phone |add:' '}}
+                    <b>Dirección:</b> {{ company.address }}<br/>
+                    <b>Teléfono:</b> {{ company.phone |add:' '}}
                 </td>
             </tr>
             
             <!-- Datos del Paciente -->
             <tr>
-                <td style="font-size:12px; text-align:center;border-spacing: 0;">
+                <td style="font-size:12px; text-align:center; border-spacing: 0;">
                     <b>Datos del Paciente:</b><br/>
-                    <b>CI:</b> {{ patient.identification }}<b>Nombre:</b> {{ patient.full_name }} | Edad: {{ patient.age }}
+                    <b>CI:</b> {{ patient.identification }} <br/>
+                    <b>Nombre:</b> {{ patient.full_name }} | Edad: {{ patient.age }}
                 </td>
             </tr>
         </tbody>
