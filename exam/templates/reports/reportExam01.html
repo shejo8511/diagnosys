@@ -17,53 +17,58 @@
             }
        }
      </style>
-    <table style="width:80%; border: 1px solid #959595; border-radius: 1px; margin: 0 auto; table-layout: fixed;">
+    <table style="width:80%; border: 1px solid #959595; border-radius: 1px; padding: 5px;" cellspacing="0" cellpadding="4">
         <tbody>
-            <!-- Fecha Examen, colocada fuera de tbody para corregir validez HTML -->
-            <div style="text-align:right; font-size:12px; margin-bottom: 5px; width: 80%; margin: 0 auto;">
+            <!-- Fecha Examen -->
+            <div style="text-align:right; font-size:12px; margin-bottom: 5px;">
                 <b>Fecha Examen:</b> {{ patientExam.date_exam|date:"d F Y" }}
             </div>
             
             <!-- Título de la sección -->
             <tr>
-                <td colspan="3" style="text-align:center; font-size:16px; padding: 5px 0;">
+                <td colspan="3" style="text-align:center; font-size:16px; padding-bottom: 10px;">
                     <b>INFORME ENDOSC&Oacute;PICO</b>
                 </td>
             </tr>
             
             <!-- Fila con logo, nombre de la clínica, tipo de examen -->
             <tr>
-                <td style="text-align:center; padding: 5px;">
-                    <img src="{{ logo }}" style="max-width: 50%; height: auto; object-fit: contain;">
+                <!-- Logo de la Clínica -->
+                <td rowspan="3" style="text-align:center;" width="10%">
+                    <img src="{{ logo }}" style="max-width: 70px; max-height: 70px; object-fit: contain;">
                 </td>
-                <td style="font-size:14px; text-align:center; padding: 5px;">
+                
+                <!-- Nombre de la Clínica -->
+                <td width="80%" style="font-size:14px; text-align:center;">
                     <b>Clínica/Laboratorio:</b> {{ company.company_name }}
-                    <br>
-                    <b>Especialista:</b> {{ company.name |add:' '}} {{ company.last_name }}
-                    <br>
-                    <b>Dirección:</b> {{ company.address }}
-                    <br>
-                    <b>Teléfono:</b> {{ company.phone |add:' '}}
                 </td>
-                <td style="text-align:center; padding: 5px;">
-                    <b>Tipo Examen:</b> {{ nameTypeExam }}
-                    <br>
-                    <img src="{{ logoExam }}" style="max-width: 50%; height: auto; object-fit: contain;">
+                
+                <!-- Tipo de Examen y Logo de Examen -->
+                <td rowspan="3" style="text-align:center;" width="10%">
+                    <b>Tipo Examen:</b> {{ nameTypeExam }}<br/>
+                    <img src="{{ logoExam }}" style="max-width: 80px; max-height: 80px; object-fit: contain;">
+                </td>
+            </tr>
+            
+            <!-- Datos del Especialista -->
+            <tr>
+                <td style="font-size:14px; text-align:center;">
+                    <b>Especialista:</b> {{ company.name |add:' '}} {{ company.last_name }}<br/>
+                    <b>Dirección:</b> {{ company.address }}<br/>
+                    <b>Teléfono:</b> {{ company.phone |add:' '}}
                 </td>
             </tr>
             
             <!-- Datos del Paciente -->
             <tr>
-                <td colspan="3" style="font-size:14px; text-align:center; padding: 5px;">
-                    <b>Datos del Paciente:</b>
-                    <br>
-                    <b>CI:</b> {{ patient.identification }}
-                    <br>
+                <td style="font-size:14px; text-align:center;">
+                    <b>Datos del Paciente:</b><br/>
+                    <b>CI:</b> {{ patient.identification }}<br/>
                     <b>Nombre:</b> {{ patient.full_name }} | Edad: {{ patient.age }}
                 </td>
             </tr>
         </tbody>
-    </table>       
+    </table>    
 </head>
 <br/><br/>
 <body>
