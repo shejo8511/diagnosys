@@ -26,7 +26,7 @@
             
             <!-- Título de la sección -->
             <tr>
-                <td colspan="3" style="text-align:center; font-size:14px; padding-bottom: 1px;">
+                <td colspan="3" style="text-align:center; font-size:14px; padding-bottom: 1px; border-spacing: 0;">
                     <b>INFORME ENDOSC&Oacute;PICO</b>
                 </td>
             </tr>
@@ -52,19 +52,17 @@
             
             <!-- Datos del Especialista -->
             <tr>
-                <td style="font-size:12px; text-align:center;">
+                <td style="font-size:12px; text-align:center;border-spacing: 0;">
                     <b>Especialista:</b> {{ company.name |add:' '}} {{ company.last_name }}<br/>
-                    <b>Dirección:</b> {{ company.address }}<br/>
-                    <b>Teléfono:</b> {{ company.phone |add:' '}}
+                    <b>Dirección:</b> {{ company.address }}<b>Teléfono:</b> {{ company.phone |add:' '}}
                 </td>
             </tr>
             
             <!-- Datos del Paciente -->
             <tr>
-                <td style="font-size:12px; text-align:center;">
+                <td style="font-size:12px; text-align:center;border-spacing: 0;">
                     <b>Datos del Paciente:</b><br/>
-                    <b>CI:</b> {{ patient.identification }}<br/>
-                    <b>Nombre:</b> {{ patient.full_name }} | Edad: {{ patient.age }}
+                    <b>CI:</b> {{ patient.identification }}<b>Nombre:</b> {{ patient.full_name }} | Edad: {{ patient.age }}
                 </td>
             </tr>
         </tbody>
