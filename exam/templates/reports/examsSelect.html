@@ -140,12 +140,12 @@
                         </div>
                         </br>
                         <div class="mb-6 d-grid text-right">
-                            <button type="submit" class="btn btn-primary btn-lg text-uppercase fw-bold">Reporte</button>
-                            <button class="btn btn-primary btn-lg text-uppercase fw-bold" formaction="{% url 'cancel' %}">Cancelar</button>
+                            <button type="submit" class="btn btn-success btn-lg text-uppercase fw-bold">Reporte</button>
+                            <button class="btn btn-danger btn-lg text-uppercase fw-bold" formaction="{% url 'cancel' %}">Cancelar</button>
                         </div>
                     {% else %}
                         <div class="mb-6 d-grid text-right">
-                            <button class="btn btn-primary btn-lg text-uppercase fw-bold" formaction="{% url 'cancel' %}">Cancelar</button>
+                            <button class="btn btn-danger btn-lg text-uppercase fw-bold" formaction="{% url 'cancel' %}">Cancelar</button>
                         </div>
                     {% endif %}
                     <div class="mb-6 d-grid text-right">
