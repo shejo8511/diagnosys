@@ -3,171 +3,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>INFORME ENDOSC&Oacute;PICO</title>
+    <title>INFORME ENDOSCÓPICO</title>
     <style>
-       @page {
+        @page {
             background-image: url('{{ logo }}');
             background-opacity: 0.2;
             size: a4;
             margin: 0.5cm;
             margin-bottom: 1.0cm;
-            @frame footer_frame {           /* Another static Frame */
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: contain;
+            
+            @frame footer_frame {
                 -pdf-frame-content: footer_content;
-                left: 50pt; width: 512pt; top: 772pt; height: 20pt;
+                left: 50pt;
+                width: 512pt;
+                top: 772pt;
+                height: 20pt;
             }
-       }
-     </style>
-    <table style="width:80%; border: 0.5px solid #959595; border-radius: 1px; padding: 1px;" cellspacing="0" cellpadding="0">
-        <tbody>
-            <!-- Fecha Examen -->
-            <div style="text-align:right; font-size:12px; margin-bottom: 1px;">
-                <b>Fecha Examen:</b> {{ patientExam.date_exam|date:"d F Y" }}
-            </div>
-            
-            <!-- Título de la sección -->
-            <tr>
-                <td colspan="3" style="text-align:center; font-size:14px; padding-bottom: 1px; border-spacing: 0;">
-                    <b>INFORME ENDOSC&Oacute;PICO</b>
-                </td>
-            </tr>
-            
-            <!-- Fila con logo, nombre de la clínica, tipo de examen -->
-            <tr>
-                <!-- Logo de la Clínica -->
-                <td rowspan="3" style="text-align:center;" width="20%">
-                    <img src="{{ logo }}" style="max-width: 50px; max-height: 50px; object-fit: contain;">
-                </td>
-                
-                <!-- Nombre de la Clínica -->
-                <td width="60%" style="font-size:14px; text-align:center;">
-                    <b>Clínica/Laboratorio:</b> {{ company.company_name }}
-                </td>
-                
-                <!-- Tipo de Examen y Logo de Examen -->
-                <td rowspan="3" style="text-align:center;" width="20%">
-                    <b>Tipo Examen:</b> {{ nameTypeExam }}<br/>
-                    <img src="{{ logoExam }}" style="max-width: 50px; max-height: 50px; object-fit: contain;">
-                </td>
-            </tr>
-            
-            <!-- Datos del Especialista -->
-            <tr>
-                <td style="font-size:12px; text-align:center; border-spacing: 0;">
-                    <b>Especialista:</b> {{ company.name |add:' '}} {{ company.last_name }}<br/>
-                    <b>Dirección:</b> {{ company.address }}<br/>
-                    <b>Teléfono:</b> {{ company.phone |add:' '}}
-                </td>
-            </tr>
-            
-            <!-- Datos del Paciente -->
-            <tr>
-                <td style="font-size:12px; text-align:center; border-spacing: 0;">
-                    <b>Datos del Paciente:</b><br/>
-                    <b>CI:</b> {{ patient.identification }} <br/>
-                    <b>Nombre:</b> {{ patient.full_name }} | Edad: {{ patient.age }}
-                </td>
-            </tr>
-        </tbody>
-    </table>    
+        }
+    
+        /* Ajustes básicos para las tablas */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+    
+        td {
+            padding: 5px;
+            text-align: center;
+            vertical-align: middle;
+        }
+    
+        img {
+            max-width: 100%;
+            height: auto;
+            object-fit: contain;
+        }
+    
+    </style>
+    
 </head>
-<br/><br/>
 <body>
+    <!-- Fecha Examen -->
+    <div style="text-align:right; font-size:12px; margin-bottom: 0px;">
+        <b>Fecha Examen:</b> {{ patientExam.date_exam|date:"d F Y" }}
+    </div>
+     <!-- Título de la Informe -->
+    <div style="text-align:center; font-size:14px; padding-bottom: 0px;">
+        <b>INFORME ENDOSCÓPICO</b>
+    </div>
+    <table style="width: 100%; border-collapse: collapse; border: 1px solid #090909;">
+        <tr>
+            <!-- Logo de la Clínica (izquierda, abarca ambas filas) -->
+            <td rowspan="2" style="width: 15%; text-align:center; padding: 1px; vertical-align: middle;">
+                <img src="{{ logo }}" style="width: 75px; height: 50px; object-fit: contain;">
+            </td>
+    
+            <!-- Información de la Clínica y Especialista (centro) -->
+            <td style="width: 70%; text-align:center; font-size: 12px; padding: 5px;">
+                <b>Clínica/Laboratorio:</b> {{ company.company_name }} - 
+                <b>Especialista:</b> {{ company.name }} {{ company.last_name }}<br/>
+                <b>Dirección:</b> {{ company.address }} - <b>Teléfono:</b> {{ company.phone }}
+            </td>
+    
+            <!-- Logo del Examen (derecha, abarca ambas filas) -->
+            <td rowspan="2" style="width: 15%; text-align:center; padding: 1px; vertical-align: middle;">
+                {{ nameTypeExam }}<br/>
+                <img src="{{ logoExam }}" style="width: 65px; height: 65px; object-fit: contain;">
+            </td>
+        </tr>
+    
+        <tr>
+            <!-- Información del Paciente (centro, segunda fila) -->
+            <td style="width: 70%; text-align:center; font-size: 12px; padding: 5px;">
+                <b>Datos del Paciente:</b><br/>
+                <b>CI:</b> {{ patient.identification }} - <b>Nombre:</b> {{ patient.full_name }} - <b>Edad:</b> {{ patient.age }}
+            </td>
+        </tr>
+    </table>
+    <!-- Tabla para las imágenes de exámenes -->
     <table>
         <tbody>
             {% for objeto in sample_exam %}
                 {% if forloop.first or forloop.counter0|divisibleby:3 %}
                 <tr>
                 {% endif %}
-                
-                    <td style="font-size:12px;text-align:center;border: 1px solid #959595; border-radius: 1px; background-color: #c8c8c8;">
-                        <img class="card-img-top" src="{{rutaImg}}{{objeto.name}}" alt="{{objeto.name}}" style="width: 250; height: 150;">
+                    <td style="font-size:12px;text-align:center;">
+                        <img src="{{rutaImg}}{{objeto.name}}" alt="{{objeto.name}}" class="img-large">
                         <p>{{objeto.diagnostic}}</p>
                     </td>
-    
                 {% if forloop.counter|divisibleby:3 or forloop.last %}
                 </tr>
                 {% endif %}
             {% endfor %}
         </tbody>
     </table>
-    <!--<table style="width:100%;font-size:10px;text-align:left" cellspacing="1" cellpadding="1" >-->
-        {% if nameTypeExam == 'GASTROSCOPIA' or nameTypeExam == 'COLONOSCOPIA' %}
-            <!--<tr>
-                <td>
-                    <div>-->
-                        <p style="font-size:16px"><b>Motivo del Examen.- </b> {{ patientExam.exam_reason }}</p>
-                    <!--</div>
-                </td>
-            </tr>
-            <tr>
-                <td>
-                    <div><p style="font-size:14px">{{ patientExam.exam_reason }}</p></div>
-                </td>
-            </tr>
-            <tr>
-                <td>-->
-                    <div>
-                        <p style="font-size:16px"><b>Resultado.- </b> {{ patientExam.results }}</p>
-                    </div>
-                    
-                <!--</td>
-            </tr>
-            <tr>
-                <td>
-                    <p style="font-size:14px">{{ patientExam.results }}</p>
-                </td>
-            </tr>
-            <tr>
-                <td>-->
-                    <div>
-                        <p style="font-size:16px"><b>Procedimientos Adicionaes y/o Intervenciones terapeuticas.- </b> {{ patientExam.additional_procedures }}</p>
-                    </div>
-                <!--</td>
-            </tr>
-            <tr>
-                <td>
-                    <p style="font-size:14px">{{ patientExam.additional_procedures }}</p>
-                </td>
-            </tr>-->
-        {% endif %}
-        {% if patientExam.diagnostic_general %}
-            <!--<tr>
-                <td>
-                    <h1>Diagnostico / Resultado </h1>
-                    
-                </td>
-            </tr>
-            <tr>
-                <td>-->
-                    <div>
-                        <p style="font-size:16px"><b>Diagnostico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
-                    </div>
-                    
-                <!--</td>
-            </tr>-->
-        {% else %}
-            <div>
-                <p style="font-size:16px"><b>Diagnostico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
-            </div>
-            <!--<tr>
-                <td>
-                    <h1>Diagnostico / Resultado </h1>
-                </td>
-            </tr>
-            <td>
-                <p style="font-size:14px">No existe Diagnostico general ingresado</p>
-            </td>-->
-        {% endif %}
-    </table>
-    </br></br>
-    <div><p style="text-align: center;font-weight: bold;">___________________________________</p>
-    <p style="text-align: center;font-weight: bold;font-size:14px;"> {{ company.name |add:' '}} {{ company.last_name  }} </p></div>
-    <br/>
-    <div><p style="text-align: right;font-weight: bold;font-size:12px;">Direccion: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Telefono: {{ company.phone }}</p></div>
-    <!-- Content for Static Frame 'footer_frame' -->
-    <div id="footer_content">
-        
-        <!--<div><p style="text-align: right;font-weight: bold;font-size:12px;">Direccion: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Telefono: {{ company.phone }}</p></div>-->
-    </div>
+
+    <!-- Diagnóstico -->
+    {% if nameTypeExam == 'GASTROSCOPIA' or nameTypeExam == 'COLONOSCOPIA' %}
+        <div>
+            <p style="font-size:16px"><b>Motivo del Examen.- </b> {{ patientExam.exam_reason }}</p>
+            <p style="font-size:16px"><b>Resultado.- </b> {{ patientExam.results }}</p>
+            <p style="font-size:16px"><b>Procedimientos Adicionales.- </b> {{ patientExam.additional_procedures }}</p>
+        </div>
+    {% endif %}
+
+    {% if patientExam.diagnostic_general %}
+        <div>
+            <p style="font-size:16px"><b>Diagnóstico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
+        </div>
+    {% else %}
+        <div>
+            <p style="font-size:16px"><b>Diagnóstico / Resultado.- </b>No existe Diagnóstico general ingresado</p>
+        </div>
+    {% endif %}
+    <footer>
+        <!-- Firma del Especialista -->
+        <div>
+            <br />
+            <br />
+            <p style="text-align: center;font-weight: bold;">___________________________________</p>
+            <p style="text-align: center;font-weight: bold;font-size:14px;"> {{ company.name |add:' '}} {{ company.last_name  }} </p>
+        </div>
+
+        <!-- Dirección del Especialista -->
+        <div><p style="text-align: right;font-weight: bold;font-size:12px;">Dirección: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Teléfono: {{ company.phone }}</p></div>
+    </footer>
 </body>
 </html>
