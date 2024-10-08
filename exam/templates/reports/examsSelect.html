@@ -124,8 +124,15 @@
                                     <textarea name="exam_reason" style="height: 150px" type="text" class="form-control" placeholder="Escriba aqui el Razon del Examen" required>{{ exam_reason }}</textarea>
                                 </div>
                                 <div>
-                                    <h5>Resultado</h5>
-                                    <textarea name="results" style="height: 150px" type="text" class="form-control" placeholder="Escriba aqui el Resultado" required>{{ results }}</textarea>
+                                    <!-- Contenedor para la palabra "Resultado" y el botón -->
+                                    <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                                        <h5 style="margin-right: 10px;">Resultado</h5>
+                                        <!-- Botón para rellenar el textarea automáticamente, junto a la palabra "Resultado" -->
+                                        <button type="button" class="btn btn-primary" onclick="fillTextarea()">Pegar</button>
+                                    </div>
+                                    
+                                    <!-- Textarea en la siguiente línea -->
+                                    <textarea id="resultTextarea" name="results" style="height: 150px; width: 100%;" class="form-control" placeholder="Escriba aquí el Resultado" required>{{ results }}</textarea>
                                 </div>
                             </div>
                             <div colspan="2">
@@ -183,6 +190,14 @@
       } else {
         textarea.setAttribute('disabled', 'disabled');
       }
+    }
+
+    function fillTextarea() {
+        const textToInsert = "ESÓFAGO: En Tercio superior, tercio medio, tercio inferior, cardias, calibre y aspecto del hiato.\n"+
+                             "ESTÓMAGO: En región pre-pilórica, antro, incisura, se observan múltiples erosiones.\n"+
+                             "En cuerpo, fundus, la mucosa es difusamente congestiva.\n"+
+                             "DUODENO: En bulbo, 2da porción duodeno, normal."; // Texto que deseas insertar
+        document.getElementById("resultTextarea").value = textToInsert;
     }
   </script>
   
