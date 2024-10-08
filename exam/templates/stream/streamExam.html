@@ -58,7 +58,7 @@
 
                 async function startVideo() {
                     try {
-                        const stream = await navigator.mediaDevices.getUserMedia({video: { width: 640, height: 480 }, audio: false });
+                        const stream = await navigator.mediaDevices.getUserMedia({video: true, audio: false });
                         videoElement.srcObject = stream;
                         startFrameMonitoring(); // Iniciar la monitorización de frames
                     } catch (error) {
@@ -98,7 +98,7 @@
                             captureImage(); // Captura la imagen si ha estado congelado por 0,5 segundos
                             noChangeDuration = 0; // Reiniciar el contador tras la captura
                         }
-                    }, 200); // Comprobar cada 100ms
+                    }, 500); // Comprobar cada 100ms
                 }
 
                 function captureImage() {
