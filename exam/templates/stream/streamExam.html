@@ -46,11 +46,11 @@
                 </form>
             </div>
             <video id="examvideo" autoplay playsinline src="{% static '/image/colornegro.jpg' %}" style="width: 450px; height: 300px;"></video>
-            <button id="pauseButton">Pausar por 2 segundos</button>
+            <!--<button id="pauseButton">Pausar por 2 segundos</button>-->
             <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
             <script>
                 const videoElement = document.getElementById('examvideo');
-                const pauseButton = document.getElementById('pauseButton');
+                //const pauseButton = document.getElementById('pauseButton');
                 let pauseTimeout = null;
                 let checkInterval = null;
 
@@ -133,9 +133,9 @@
                     }, 500); // Chequeo cada 500ms para detectar la pausa
                 }
 
-                pauseButton.addEventListener('click', () => {
-                    videoElement.pause(); // Pausar el video manualmente si se desea
-                });
+                //pauseButton.addEventListener('click', () => {
+                //    videoElement.pause(); // Pausar el video manualmente si se desea
+                //});
 
                 document.addEventListener('keydown', function(event) {
                     if (event.key === 'c') {
