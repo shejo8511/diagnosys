@@ -46,25 +46,21 @@
                 </form>
             </div>
             <video id="examvideo" autoplay playsinline src="{% static '/image/colornegro.jpg' %}" style="width: 450px; height: 300px;"></video>
-            <!--<button id="pauseButton">Pausar por 2 segundos</button>-->
+            <!--<button id="pauseButton">Pausar por 0,5 segundos</button>-->
             <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
             <script>
                 const videoElement = document.getElementById('examvideo');
                 //const pauseButton = document.getElementById('pauseButton');
-                let pauseTimeout = null;
-                let checkInterval = null;
+                let previousFrameData = null;
+                let frameCheckInterval = null;
+                let noChangeDuration = 0;
+                const freezeThreshold = 500; // 0,5 segundos
 
                 async function startVideo() {
                     try {
                         const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
                         videoElement.srcObject = stream;
-
-                        videoElement.addEventListener('play', handlePlay);
-                        videoElement.addEventListener('pause', handlePause);
-
-                        // Inicia un intervalo para revisar constantemente el estado del video
-                        startMonitoringPause();
-
+                        startFrameMonitoring(); // Iniciar la monitorización de frames
                     } catch (error) {
                         console.error('Error al acceder a la cámara: ', error);
                         videoElement.srcObject = null;
@@ -72,19 +68,40 @@
                     }
                 }
 
-                function handlePlay() {
-                    if (pauseTimeout) {
-                        clearTimeout(pauseTimeout);
-                        pauseTimeout = null;
-                    }
+                function captureFrame() {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = videoElement.videoWidth;
+                    canvas.height = videoElement.videoHeight;
+                    const context = canvas.getContext('2d');
+                    context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+                    return canvas.toDataURL('image/png');
                 }
 
-                function handlePause() {
-                    // Capturar la imagen después de 2 segundos cuando se detecta que el video está en pausa
-                    pauseTimeout = setTimeout(() => {
-                        captureImage();
-                        videoElement.play(); // Reanudar el video automáticamente si es necesario
-                    }, 500);
+                function compareFrames(frame1, frame2) {
+                    // Comparar si los dos fotogramas son iguales
+                    return frame1 === frame2;
+                }
+
+                function startFrameMonitoring() {
+                    frameCheckInterval = setInterval(() => {
+                        const currentFrameData = captureFrame();
+                        
+                        if (previousFrameData && compareFrames(previousFrameData, currentFrameData)) {
+                            noChangeDuration += 100; // Aumentar la duración si los frames no cambian
+                            console.error('Se subio el noChangeDuration a... ', noChangeDuration);
+                        } else {
+                            noChangeDuration = 0; // Reiniciar si hay cambio en el frame
+                            console.error('NO se subio el noChangeDuration a... ', noChangeDuration);
+                        }
+
+                        previousFrameData = currentFrameData;
+
+                        if (noChangeDuration >= freezeThreshold) {
+                            captureImage(); // Captura la imagen si ha estado congelado por 2 segundos
+                            noChangeDuration = 0; // Reiniciar el contador tras la captura
+                            console.error('***** SE CAPTURO LA IMAGEN *****');
+                        }
+                    }, 100); // Comprobar cada 100ms
                 }
 
                 function captureImage() {
@@ -123,16 +140,6 @@
                     audio.play();
                 }
 
-                function startMonitoringPause() {
-                    // Verificar si el video está pausado cada 100 milisegundos
-                    checkInterval = setInterval(() => {
-                        if (videoElement.paused && !pauseTimeout) {
-                            console.log('Video está en pausa');
-                            handlePause();  // Inicia la captura si el video está pausado
-                        }
-                    }, 500); // Chequeo cada 500ms para detectar la pausa
-                }
-
                 //pauseButton.addEventListener('click', () => {
                 //    videoElement.pause(); // Pausar el video manualmente si se desea
                 //});
@@ -145,7 +152,7 @@
 
                 startVideo();    
             </script>
-            <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
+
         </div>
     </div>
 </div>
