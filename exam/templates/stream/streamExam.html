@@ -37,22 +37,21 @@
                     <div class="mb-3 d-grid text-center ">
                         <form action="{% url 'home' %}" method="get">
                             {% csrf_token %}
-                            <!--<input type="hidden" name="action" value="cancel">-->
-                            <button type="submit" class="btn btn-secondary btn-lg text-uppercase fw-bold">Cancelar</button>
+                            <!--<input type="hidden" name="action" value="cancel">
+                            <button type="submit" class="btn btn-secondary btn-lg text-uppercase fw-bold">Cancelar</button>-->
+                            <a href="{% url 'home' %}" class="btn btn-danger btn-lg text-uppercase fw-bold">Cancelar</a>
                         </form>                        
                         
                         <button type="submit" class="btn btn-primary btn-lg text-uppercase fw-bold" >Reporte</button>
                     </div>
                 </form>
             </div>
-            <video id="examvideo" autoplay playsinline src="{% static '/image/colornegro.jpg' %}" style="width: 450px; height: 300px;"></video>
-            <!--<button id="pauseButton">Pausar por 0,5 segundos</button>-->
+            <video id="examvideo" autoplay playsinline src="{% static '/image/cargandoplus.gif' %}" style="width: 450px; height: 300px;"></video>
             <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
             <script>
                 const videoElement = document.getElementById('examvideo');
-                //const pauseButton = document.getElementById('pauseButton');
                 let previousFrameData = null;
-                let frameCheckInterval = null;
+                //let frameCheckInterval = null;
                 let noChangeDuration = 0;
                 const freezeThreshold = 500; // 0,5 segundos
 
@@ -64,7 +63,7 @@
                     } catch (error) {
                         console.error('Error al acceder a la cámara: ', error);
                         videoElement.srcObject = null;
-                        videoElement.src = "{% static '/image/colornegro.jpg' %}";
+                        videoElement.src = "{% static '/image/cargandoplus.gif' %}";
                     }
                 }
 
@@ -82,7 +81,7 @@
                     return frame1 === frame2;
                 }
 
-                function startFrameMonitoring() {
+                /*function startFrameMonitoring() {
                     frameCheckInterval = setInterval(() => {
                         const currentFrameData = captureFrame();
                         
@@ -102,6 +101,27 @@
                             console.error('***** SE CAPTURO LA IMAGEN *****');
                         }
                     }, 100); // Comprobar cada 100ms
+                }*/
+                function startFrameMonitoring() {
+                    setInterval(() => {
+                        const currentFrameData = captureFrame();
+
+                        if (previousFrameData && compareFrames(previousFrameData, currentFrameData)) {
+                            noChangeDuration += 100; // Incrementar si los frames son iguales
+                            console.error('Se subio el noChangeDuration a... ', noChangeDuration);
+                        } else {
+                            noChangeDuration = 0; // Reiniciar si los frames cambian
+                            console.error('NO se subio el noChangeDuration a... ', noChangeDuration);
+                        }
+
+                        previousFrameData = currentFrameData;
+
+                        if (noChangeDuration >= freezeThreshold) {
+                            captureImage(); // Captura la imagen si ha estado congelada por 0,5 segundos
+                            noChangeDuration = 0; // Reiniciar el contador tras la captura
+                            console.error('***** SE CAPTURO LA IMAGEN *****');
+                        }
+                    }, 100); // Comprobar cada 100 ms
                 }
 
                 function captureImage() {
@@ -139,10 +159,6 @@
                     const audio = new Audio("/static/sounds/camara_5.mp3");
                     audio.play();
                 }
-
-                //pauseButton.addEventListener('click', () => {
-                //    videoElement.pause(); // Pausar el video manualmente si se desea
-                //});
 
                 document.addEventListener('keydown', function(event) {
                     if (event.key === 'c') {
