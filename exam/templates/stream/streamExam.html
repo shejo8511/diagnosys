@@ -7,46 +7,42 @@
         {{ message }}
     </div>
 {% endif %}
-
-<div class="card mx-auto" style="width: 35rem;">
-    <div class="card-body ">
-        <div class="text-center">
+    <div class="card mx-auto" style="width: 40rem;">
+        <div class="card-body">
+            <div class="text-center">
             <h4>Datos Paciente</h4>
-            <div class="container">
-                <form method="GET" action="{% url 'examsSelect' %}">
-                    {% csrf_token %}
-                    <div class="row">
-                        <div class="col-md-6 mb-3">                
+            <form method="GET" action="{% url 'examsSelect' %}">
+                {% csrf_token %}
+                <div class="container">
+                    <div class="row justify-content-center">
+                        <div class="col-md-3 mb-3">                
                             <input id="identification" name="identification" value="{{ identification }}" type="text" class="form-control" disabled>
                         </div>
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-3 mb-3">
                             <input id="birthday" name="birthday" value="{{ birthday }}" type="date" class="form-control" disabled>
                         </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-12 mb-3">
-                            <input id="full_name" name="full_name" value="{{ full_name }}" type="text" class="form-control" disabled>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-12 mb-3">
+                        <div class="col-md-5 mb-3">
                             <input id="typeExam" name="typeExam" value="{{ typeExam }}" type="text" class="form-control" disabled>
                         </div>
                     </div>
-                    <input id="idExam" name="idExam" value="{{ idExam }}" type="hidden" class="form-control" >
-                    <div class="mb-3 d-grid text-center ">
-                        <form action="{% url 'home' %}" method="get">
-                            {% csrf_token %}
-                            <!--<input type="hidden" name="action" value="cancel">
-                            <button type="submit" class="btn btn-secondary btn-lg text-uppercase fw-bold">Cancelar</button>-->
-                            <a href="{% url 'home' %}" class="btn btn-danger btn-lg text-uppercase fw-bold">Cancelar</a>
-                        </form>                        
-                        
-                        <button type="submit" class="btn btn-primary btn-lg text-uppercase fw-bold" >Reporte</button>
+                    <div class="row justify-content-center">
+                        <div class="col-md-11 mb-3">
+                            <input id="full_name" name="full_name" value="{{ full_name }}" type="text" class="form-control" disabled>
+                        </div>
                     </div>
-                </form>
+                    <input id="idExam" name="idExam" value="{{ idExam }}" type="hidden" class="form-control" >
+                </div>
+                <div class="mb-3 text-center d-flex justify-content-center gap-3">
+                    <a href="{% url 'home' %}" class="btn btn-danger btn-lg text-uppercase fw-bold">Cancelar</a>
+                    <button type="submit" class="btn btn-primary btn-lg text-uppercase fw-bold">Reporte</button>
+                </div>
+            </form>
             </div>
-            <video id="examvideo" autoplay playsinline src="{% static '/image/cargandoplus.gif' %}" style="width: 450px; height: 300px;"></video>
+            <!-- Video centrado -->
+            <div class="text-center mt-1">
+                <!-- Video con imagen de carga -->
+                <video id="examvideo" autoplay playsinline src="{% static 'image/cargandoplus.gif' %}" style="width: 100%; max-width: 600px; height: auto; margin: 0;"></video>
+            </div>
             <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
             <script>
                 const videoElement = document.getElementById('examvideo');
@@ -63,7 +59,7 @@
                     } catch (error) {
                         console.error('Error al acceder a la cámara: ', error);
                         videoElement.srcObject = null;
-                        videoElement.src = "{% static '/image/cargandoplus.gif' %}";
+                        videoElement.src = "{% static 'image/cargandoplus.gif' %}";
                     }
                 }
 
@@ -156,7 +152,7 @@
                     };
                     xhr.send(formData);
 
-                    const audio = new Audio("/static/sounds/camara_5.mp3");
+                    const audio = new Audio("{% static 'sounds/camara_5.mp3' %}");
                     audio.play();
                 }
 
@@ -168,8 +164,6 @@
 
                 startVideo();    
             </script>
-
         </div>
     </div>
-</div>
 {% endblock %}
