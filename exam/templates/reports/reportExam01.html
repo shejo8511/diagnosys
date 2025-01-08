@@ -7,13 +7,12 @@
     <style>
         @page {
             background-image: url('{{ logo }}');
+            background-repeat: repeat;
+            background-size: 100px 100px;
             background-opacity: 0.2;
             size: a4;
             margin: 0.5cm;
             margin-bottom: 1.0cm;
-            background-repeat: no-repeat;
-            background-position: center center;
-            background-size: contain;
             
             @frame footer_frame {
                 -pdf-frame-content: footer_content;
@@ -58,7 +57,7 @@
         <tr>
             <!-- Logo de la Clínica (izquierda, abarca ambas filas) -->
             <td rowspan="2" style="width: 15%; text-align:center; padding: 1px; vertical-align: middle;">
-                <img src="{{ logo }}" style="width: 75px; height: 50px; object-fit: contain;">
+                <img src="{{ logo }}" style="width: 100px; height: 30px; object-fit: contain;">
             </td>
     
             <!-- Información de la Clínica y Especialista (centro) -->
