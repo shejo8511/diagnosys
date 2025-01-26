@@ -160,13 +160,6 @@ def detailExams(request, exam_id):
         detailExams = PatientExam.objects.filter(id=exam_id).order_by('id')
         exam = detailExams.first()
         detailExamsSample = ExamSample.objects.filter(patientexam_id=exam_id).order_by('id')
-        print("datailPatient: ",exam.patient.full_name)
-        print("datailPatient: ",exam.patient.birthday)
-        print("datailPatient: ",exam.type_exam.name)
-        print("exam_reason: ",exam.exam_reason)
-        print("results: ",exam.results)
-        print("additional_procedures: ",exam.additional_procedures)
-        print("diagnostic_general: ",exam.diagnostic_general)
         context = {
             'listExams':listExams,
             'company':company,
