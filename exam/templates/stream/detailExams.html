@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    .flex-container {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+.input-width-1 {
+    width: 150px;
+    margin-right: 15px;
+}
+
+.input-width-2 {
+    width: 150px;
+    margin-right: 15px;
+}
+
+.input-width-3 {
+    width: 360px;
+    margin-right: 15px;
+}
+
+.input-width-4 {
+    width: 250px;
+    margin-right: 15px;
+}
+
+.container-fluid.row {
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.container-fluid.row {
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: 50% 50%;
+}
+</style>
+{% if message %}
+    <div id="alert-message" class="alert alert-warning" role="alert">
+        {{ message }}
+    </div>
+{% endif %}
+<div class="card mx-auto" style="width: 65rem;">
+    <div class="card-body ">
+        <div class="text-center"> <!-- Agregar una clase de centrado -->
+            <h4>Datos Paciente</h4>
+            <div class="container">
+                <table>
+                    <tr>
+                        <th>Identificación:</th>
+                        <th>Nacimiento:</th>
+                        <th>Nombre completo:</th>
+                        <th>Tipo de examen:</th>
+                    </tr>
+                    <tr>
+                        <td><input name="identification" value="{{ datailPatient.identification }}" type="text" class="form-control input-width-1" disabled></td>
+                        <td><input name="birthday" value="{{ datailPatient.birthday|date:'Y-m-d' }}" type="date" class="form-control input-width-2" disabled></td>
+                        <td><input name="full_name" value="{{ datailPatient.full_name }}" type="text" class="form-control input-width-3" disabled></td>
+                        <td><input name="typeExam" value="{{ typeExam }}" type="text" class="form-control input-width-4" disabled></td>
+                    </tr>
+                </table>
+                <input id="idExam" name="idExam" value="{{ idExam }}" type="hidden" class="form-control" >
+            </div>
+        </div>
+        <div class="container-fluid row" style="margin: 20px;">
+            <div class="col-12 align-self-start">
+                <div class="text-center">
+                    {% if detailExamsSample %}
+                        <h5>Muestras Capturadas</h5>
+                    {% else %}
+                        <h4>No existen muestras capturadas</h4>
+                    {% endif %}
+                </div>
+            </div>
+            <div name="detailselection" >
+                    <input type="hidden" name="detailExamsSample" id="detailExamsSample" value="{{ detailExamsSample }}">
+                    <input id="idExam" name="idExam" value="{{ idExam }}" type="hidden" class="form-control" >
+                    <div class="row">
+                        {% for objeto in detailExamsSample %}
+                            <div class="col-md-6">
+                                <div class="card mb-4" >
+                                    <img class="card-img-top" src="{{ objeto.sample_url.url }}" alt="{{ objeto.name }}" style="width: 100%; height: auto;">
+                                    <div class="card-body">
+                                        {% if objeto.select %}
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" checked="checked" value="{{objeto.id}},{{objeto.select}}" name="select" style="width: 20px; height: 20px;" disabled>
+                                                <label class="form-check-label">Seleccionar Muestra</label> 
+                                            </div>
+                                        {% else %}
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" value="{{objeto.id}},{{objeto.select}}" name="select" style="width: 20px; height: 20px;" disabled>
+                                                <label class="form-check-label">Seleccionar Muestra</label>
+                                            </div>
+                                        {% endif %}
+                                        <textarea name="diagnostic" class="form-control mt-2" rows="2" placeholder="Diagnóstico" disabled>{% if objeto.diagnostic is not None %}{{objeto.diagnostic}}{% endif %}</textarea>
+                                    </div>
+                                </div>
+                            </div>
+                            {% if forloop.counter|divisibleby:2 %}
+                                </div><div class="row">
+                            {% endif %}
+                        {% endfor %}
+                        
+                    </div>
+                    {% if detailExamsSample %}
+                        {% if typeExam == 'GASTROSCOPIA' or typeExam == 'COLONOSCOPIA' %}
+                        <div >
+                            <div class="grid-container">
+                                <div>
+                                    <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                                        <h5 style="margin-right: 10px;">Motivo del Examen</h5>
+                                    </div>
+                                    <textarea id="motiveTextarea" name="exam_reason" style="height: 210px" type="text" class="form-control" placeholder="Escriba aqui el Razon del Examen" disabled>{{ exam_reason }}</textarea>
+                                </div>
+                                <div>
+                                    <!-- Contenedor para la palabra "Resultado" y el botón -->
+                                    <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                                        <h5 style="margin-right: 10px;">Resultado</h5>
+                                        <!-- Botón para rellenar el textarea automáticamente, junto a la palabra "Resultado" -->
+
+                                    </div>
+                                    
+                                    <!-- Textarea en la siguiente línea -->
+                                    <textarea id="resultTextarea" name="results" style="height: 210px" class="form-control" placeholder="Escriba aquí el Resultado" disabled>{{ results }}</textarea>
+                                </div>
+                            </div>
+                            <div colspan="2">
+                                <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                                    <h5 style="margin-right: 10px;">Procedimientos Adicionaes y/o Intervenciones terapeuticas</h5>
+                                </div>
+                                <textarea id="additionalTextarea" name="additional_procedures" style="height: 100px" type="text" class="form-control" placeholder="Escriba aqui los Procedimientos Adicionaes y/o Intervenciones terapeuticas" disabled>{{ additional_procedures }}</textarea>
+                            </div>
+                        </div>
+                        {% endif %}
+                        <div>
+                            <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                                <h5 style="margin-right: 10px;">Diagnostico General</h5>
+                            </div>
+                            <textarea id="diagnosticGeneral" name="diagnostic_general" style="height: 100px" type="text" class="form-control" placeholder="Escriba aqui el Diagnostico General" disabled>{{ diagnostic_general }}</textarea>
+                        </div>
+                        </br>
+
+                        <div class="mb-6 d-grid text-right">
+                            <a href="{% url 'listExams' %}" class="btn btn-success btn-lg text-uppercase fw-bold">Regresar</a>
+                            <!--<button class="btn btn-danger btn-lg text-uppercase fw-bold" formaction="{% url 'cancel' %}">Cancelar</button>-->
+                        </div>
+                    {% else %}
+                        <div class="mb-6 d-grid text-right">
+                            <a href="{% url 'listExams' %}" class="btn btn-success btn-lg text-uppercase fw-bold">Regresar</a>
+                            <!--<button class="btn btn-danger btn-lg text-uppercase fw-bold" formaction="{% url 'cancel' %}">Cancelar</button>-->
+                        </div>
+                    {% endif %}
+                    <div class="mb-6 d-grid text-right">
+                        
+                    </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

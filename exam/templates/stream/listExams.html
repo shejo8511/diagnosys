@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% load static %}
+<h3 class="text-center">Listado de Tipo de Examen</h3>
+<div class="container">
+    <div class="row">
+        <table class="table table-striped">
+            <thead>
+            <tr>
+                <th scope="col">Id#</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Nombre Paciente</th>
+                <th scope="col">Identificación</th>
+                <th scope="col">Acciones</th>
+            </tr>
+            </thead>
+            <tbody>
+                {% for objeto in listExams %}
+                <tr>
+                    <td># {{ objeto.id }}</td>
+                    <td>{{ objeto.date_exam }}</td>
+                    <td>{{ objeto.patient.full_name }}</td>
+                    <td>{{ objeto.patient.identification }}</td>
+                    <td>
+                        <a href="{% url 'detailExams' exam_id=objeto.id %}" class="btn btn-primary">Ver</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="row">
+        <div class="col">
+            {% if page.has_previous %}
+                <a href="?page={{ page.previous_page_number }}">Anterior</a>
+            {% endif %}
+        </div>
+        <div class="col text-center">
+            Página {{ page.number }} de {{ page.paginator.num_pages }}
+        </div>
+        <div class="col text-right">
+            {% if page.has_next %}
+                <a href="?page={{ page.next_page_number }}">Siguiente</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}

@@ -137,6 +137,53 @@ def listTypeExam(request):
         return render(request,'type_exam/list_type_exam.html', context)
 
 @login_required
+@csrf_exempt
+def listExams(request):
+    company = Company.objects.filter(user_id=request.user.id).first()
+    if company:
+        listExams = PatientExam.objects.filter(enabled='t').order_by('-date_exam')
+        paginator = Paginator(listExams, 10)  # Especifica el número de elementos por página
+        page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
+        page = paginator.get_page(page_number)  # Obtiene la página solicitada
+        context = {
+            'listExams':listExams,
+            'company':company,
+            'page':page,
+            }
+        return render(request,'stream/listExams.html', context)
+
+@login_required
+@csrf_exempt
+def detailExams(request, exam_id):
+    company = Company.objects.filter(user_id=request.user.id).first()
+    if company:
+        detailExams = PatientExam.objects.filter(id=exam_id).order_by('id')
+        exam = detailExams.first()
+        detailExamsSample = ExamSample.objects.filter(patientexam_id=exam_id).order_by('id')
+        print("datailPatient: ",exam.patient.full_name)
+        print("datailPatient: ",exam.patient.birthday)
+        print("datailPatient: ",exam.type_exam.name)
+        print("exam_reason: ",exam.exam_reason)
+        print("results: ",exam.results)
+        print("additional_procedures: ",exam.additional_procedures)
+        print("diagnostic_general: ",exam.diagnostic_general)
+        context = {
+            'listExams':listExams,
+            'company':company,
+            'username':company,
+            'typeExam':exam.type_exam.name,
+            'datailPatient':exam.patient,
+            'detailExamsSample':detailExamsSample,
+            'exam_reason':exam.exam_reason,
+            'additional_procedures':exam.additional_procedures,
+            'diagnostic_general':exam.diagnostic_general,
+            'results':exam.results,
+            'idExam':detailExams,
+            }
+        return render(request,'stream/detailExams.html', context)
+
+
+@login_required
 #@csrf_exempt
 @transaction.atomic
 def typeExam(request):
@@ -662,6 +709,7 @@ class ReportExam01(View):
             with open(ruta_pdf, 'wb') as f:
                 f.write(pdf.content)
             examPatient.save()
+            print("======== Se CREO el PDF=====")
         response = HttpResponse(pdf, content_type='application/pdf')
         response['Content-Disposition'] = 'attachment; filename="'+nombrePDF+'.pdf"'
         return response
