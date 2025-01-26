@@ -38,76 +38,84 @@
                 </div>
             </form>
             </div>
-            <!-- Video centrado -->
-            <div class="text-center mt-1">
-                <!-- Video con imagen de carga -->
-                <video id="examvideo" autoplay playsinline src="{% static 'image/cargandoplus.gif' %}" style="width: 100%; max-width: 600px; height: auto; margin: 0;"></video>
+             <!-- Contenedor para el GIF de carga o el video -->
+             <div class="text-center mt-1">
+                <!-- Imagen de carga (GIF) -->
+                <img id="loadingGif" src="{% static 'image/cargandoplus.gif' %}" style="width: 100%; max-width: 600px; height: auto; margin: 0;" alt="Cargando...">
+                <!-- Video (oculto inicialmente) -->
+                <video id="examvideo" autoplay playsinline style="width: 100%; max-width: 600px; height: auto; margin: 0; display: none;"></video>
             </div>
             <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
             <script>
                 const videoElement = document.getElementById('examvideo');
+                const loadingGifElement = document.getElementById('loadingGif');
                 let previousFrameData = null;
-                //let frameCheckInterval = null;
                 let noChangeDuration = 0;
                 const freezeThreshold = 500; // 0,5 segundos
 
                 async function startVideo() {
                     try {
                         const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-                        videoElement.srcObject = stream;
+                        // Ocultar el GIF y mostrar el video
+                        loadingGifElement.style.display = 'none';
+                        videoElement.style.display = 'block';
+                        videoElement.srcObject = stream; // Asignar la transmisión al elemento de video
+                        videoElement.play(); // Reproducir el video
                         startFrameMonitoring(); // Iniciar la monitorización de frames
                     } catch (error) {
                         console.error('Error al acceder a la cámara: ', error);
-                        videoElement.srcObject = null;
-                        videoElement.src = "{% static 'image/cargandoplus.gif' %}";
+                        handleNoSignal(); // Manejar la falta de señal
                     }
                 }
 
+                function handleNoSignal() {
+                    // Ocultar el video y mostrar el GIF de carga
+                    videoElement.style.display = 'none';
+                    loadingGifElement.style.display = 'block';
+                    videoElement.srcObject = null; // Detener la transmisión
+                }
+
                 function captureFrame() {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = videoElement.videoWidth;
-                    canvas.height = videoElement.videoHeight;
-                    const context = canvas.getContext('2d');
-                    context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
-                    return canvas.toDataURL('image/png');
+                    try {
+                        // Verificar si hay señal de video
+                        if (videoElement.videoWidth === 0 || videoElement.videoHeight === 0) {
+                            handleNoSignal(); // Mostrar el GIF de carga si no hay señal
+                            return null;
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = videoElement.videoWidth;
+                        canvas.height = videoElement.videoHeight;
+                        const context = canvas.getContext('2d');
+                        context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+                        return canvas.toDataURL('image/png');
+                    } catch (error) {
+                        console.error('Error al capturar el frame: ', error);
+                        handleNoSignal(); // Mostrar el GIF de carga si hay un error
+                        return null;
+                    }
                 }
 
                 function compareFrames(frame1, frame2) {
-                    // Comparar si los dos fotogramas son iguales
-                    return frame1 === frame2;
+                    // Comparar solo una parte de los datos para mejorar la eficiencia
+                    return frame1 && frame2 && frame1.substring(0, 1000) === frame2.substring(0, 1000);
                 }
 
-                /*function startFrameMonitoring() {
-                    frameCheckInterval = setInterval(() => {
-                        const currentFrameData = captureFrame();
-                        
-                        if (previousFrameData && compareFrames(previousFrameData, currentFrameData)) {
-                            noChangeDuration += 100; // Aumentar la duración si los frames no cambian
-                            console.error('Se subio el noChangeDuration a... ', noChangeDuration);
-                        } else {
-                            noChangeDuration = 0; // Reiniciar si hay cambio en el frame
-                            console.error('NO se subio el noChangeDuration a... ', noChangeDuration);
-                        }
-
-                        previousFrameData = currentFrameData;
-
-                        if (noChangeDuration >= freezeThreshold) {
-                            captureImage(); // Captura la imagen si ha estado congelado por 2 segundos
-                            noChangeDuration = 0; // Reiniciar el contador tras la captura
-                            console.error('***** SE CAPTURO LA IMAGEN *****');
-                        }
-                    }, 100); // Comprobar cada 100ms
-                }*/
                 function startFrameMonitoring() {
                     setInterval(() => {
                         const currentFrameData = captureFrame();
 
+                        if (currentFrameData === null) {
+                            // No hay señal de video, reiniciar el contador
+                            noChangeDuration = 0;
+                            previousFrameData = null;
+                            return;
+                        }
+
                         if (previousFrameData && compareFrames(previousFrameData, currentFrameData)) {
-                            noChangeDuration += 100; // Incrementar si los frames son iguales
-                            console.error('Se subio el noChangeDuration a... ', noChangeDuration);
+                            noChangeDuration += 200; // Incrementar si los frames son iguales
                         } else {
                             noChangeDuration = 0; // Reiniciar si los frames cambian
-                            console.error('NO se subio el noChangeDuration a... ', noChangeDuration);
                         }
 
                         previousFrameData = currentFrameData;
@@ -115,45 +123,46 @@
                         if (noChangeDuration >= freezeThreshold) {
                             captureImage(); // Captura la imagen si ha estado congelada por 0,5 segundos
                             noChangeDuration = 0; // Reiniciar el contador tras la captura
-                            console.error('***** SE CAPTURO LA IMAGEN *****');
                         }
-                    }, 100); // Comprobar cada 100 ms
+                    }, 200); // Comprobar cada 200 ms
                 }
 
                 function captureImage() {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = videoElement.videoWidth;
-                    canvas.height = videoElement.videoHeight;
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = videoElement.videoWidth;
+                        canvas.height = videoElement.videoHeight;
+                        const context = canvas.getContext('2d');
+                        context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
 
-                    const context = canvas.getContext('2d');
-                    context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+                        const dataURL = canvas.toDataURL('image/jpeg', 0.7); // Comprimir la imagen a calidad 70%
 
-                    const dataURL = canvas.toDataURL('image/png');
+                        const formData = new FormData();
+                        formData.append('identification', document.getElementById('identification').value);
+                        formData.append('full_name', document.getElementById('full_name').value);
+                        formData.append('typeExam', document.getElementById('typeExam').value);
+                        formData.append('idExam', document.getElementById('idExam').value);
+                        formData.append('examvideo', dataURL);
 
-                    const formData = new FormData();
-                    formData.append('identification', document.getElementById('identification').value);
-                    formData.append('full_name', document.getElementById('full_name').value);
-                    formData.append('typeExam', document.getElementById('typeExam').value);
-                    formData.append('idExam', document.getElementById('idExam').value);
-                    formData.append('examvideo', dataURL);
-
-                    const xhr = new XMLHttpRequest();
-                    xhr.open('POST', '/exam/guardar-captura/');
-                    xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
-                    xhr.onload = function () {
-                        if (xhr.status === 200) {
-                            console.log('Captura guardada exitosamente');
-                        } else {
-                            console.error('Error al guardar la captura:', xhr.responseText);
-                        }
-                    };
-                    xhr.onerror = function () {
-                        console.error('Error de red');
-                    };
-                    xhr.send(formData);
-
-                    const audio = new Audio("{% static 'sounds/camara_5.mp3' %}");
-                    audio.play();
+                        const xhr = new XMLHttpRequest();
+                        xhr.open('POST', '/exam/guardar-captura/');
+                        xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
+                        xhr.onload = function () {
+                            if (xhr.status === 200) {
+                                console.log('Captura guardada exitosamente');
+                                const audio = new Audio("{% static 'sounds/camara_5.mp3' %}");
+                                audio.play(); // Reproducir el sonido solo si la captura es exitosa
+                            } else {
+                                console.error('Error al guardar la captura:', xhr.responseText);
+                            }
+                        };
+                        xhr.onerror = function () {
+                            console.error('Error de red');
+                        };
+                        xhr.send(formData);
+                    } catch (error) {
+                        console.error('Error al capturar la imagen: ', error);
+                    }
                 }
 
                 document.addEventListener('keydown', function(event) {
