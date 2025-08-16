@@ -1,178 +1,305 @@
 {% extends 'base.html' %}
 
-{% block content %}
 {% load static %}
+{% block extra_css %}
+<style>
+    /* Estilos para la galería lateral (sidebar) */
+    #sidebar-gallery {
+        position: fixed; 
+        top: 80px;      /* Distancia desde la parte superior (ajustado) */
+        right: 20px;     
+        width: 280px;    
+        z-index: 1000;   
+    }
+
+    /* Contenedor de las miniaturas */
+    #thumbnail-gallery {
+        height: 80vh; /* Ocupará el 80% de la altura de la pantalla */
+        overflow-y: auto; /* Habilita el scroll si es necesario */
+        background-color: #f8f9fa; 
+        display: flex;
+        flex-direction: column;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+
+    .thumbnail-img {
+        width: 100%;
+        height: auto;
+        margin-bottom: 10px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        padding: 3px;
+    }
+    
+    #thumbnail-gallery .initial-text {
+        margin: auto;
+        color: #6c757d;
+        padding: 10px;
+    }
+</style>
+{% endblock extra_css %}
+
 {% if message %}
     <div id="alert-message" class="alert alert-warning" role="alert">
         {{ message }}
     </div>
 {% endif %}
+
+{% block content %}
     <div class="card mx-auto" style="width: 45rem;">
         <div class="card-body">
             <div class="text-center">
-            <h4>Datos Paciente</h4>
-            <form method="GET" action="{% url 'examsSelect' %}">
-                {% csrf_token %}
-                <div class="container">
-                    <div class="row justify-content-center">
-                        <div class="col-md-3 mb-3">                
-                            <input id="identification" name="identification" value="{{ identification }}" type="text" class="form-control" disabled>
+                <h4>Datos Paciente</h4>
+                <form method="GET" action="{% url 'examsSelect' %}">
+                    {% csrf_token %}
+                    <div class="container">
+                        <div class="row justify-content-center">
+                            <div class="col-md-3 mb-3">                
+                                <input id="identification" name="identification" value="{{ identification }}" type="text" class="form-control" disabled>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <input id="birthday" name="birthday" value="{{ birthday }}" type="date" class="form-control" disabled>
+                            </div>
+                            <div class="col-md-5 mb-3">
+                                <input id="typeExam" name="typeExam" value="{{ typeExam }}" type="text" class="form-control" disabled>
+                            </div>
                         </div>
-                        <div class="col-md-3 mb-3">
-                            <input id="birthday" name="birthday" value="{{ birthday }}" type="date" class="form-control" disabled>
+                        <div class="row justify-content-center">
+                            <div class="col-md-11 mb-3">
+                                <input id="full_name" name="full_name" value="{{ full_name }}" type="text" class="form-control" disabled>
+                            </div>
                         </div>
-                        <div class="col-md-5 mb-3">
-                            <input id="typeExam" name="typeExam" value="{{ typeExam }}" type="text" class="form-control" disabled>
-                        </div>
+                        <input id="idExam" name="idExam" value="{{ idExam }}" type="hidden" class="form-control" >
                     </div>
-                    <div class="row justify-content-center">
-                        <div class="col-md-11 mb-3">
-                            <input id="full_name" name="full_name" value="{{ full_name }}" type="text" class="form-control" disabled>
-                        </div>
+                    <div class="mb-3 text-center d-flex justify-content-center gap-3">
+                        <a href="{% url 'home' %}" class="btn btn-danger btn-lg text-uppercase fw-bold">Cancelar</a>
+                        <button type="submit" class="btn btn-primary btn-lg text-uppercase fw-bold">Reporte</button>
                     </div>
-                    <input id="idExam" name="idExam" value="{{ idExam }}" type="hidden" class="form-control" >
-                </div>
-                <div class="mb-3 text-center d-flex justify-content-center gap-3">
-                    <a href="{% url 'home' %}" class="btn btn-danger btn-lg text-uppercase fw-bold">Cancelar</a>
-                    <button type="submit" class="btn btn-primary btn-lg text-uppercase fw-bold">Reporte</button>
-                </div>
-            </form>
+                </form>
             </div>
-             <!-- Contenedor para el GIF de carga o el video -->
-            <div class="d-flex justify-content-center align-items-center">
-                <!-- Imagen de carga (GIF) -->
-                <img id="loadingGif" src="{% static 'image/cargandoplus.gif' %}" style="width: 100%; max-width: 600px; height: auto; margin: 0;" alt="Cargando...">
-                <!-- Video (oculto inicialmente) -->
+            <div class="d-flex justify-content-center align-items-center border rounded">
+                <img id="loadingGif" src="{% static 'image/cargandoplus.gif' %}" style="width: 100%; max-width: 600px; height: auto;" alt="Cargando...">
+                <video id="examvideo" autoplay playsinline style="width: 100%; max-width: 600px; height: auto; display: none;"></video>
+            </div>
+            <p class="text-center text-muted mt-2">Presiona la tecla 'C' para capturar manualmente.</p>
+
+            <div class="text-center mt-3">
+                <button id="simulate-freeze-btn" class="btn btn-secondary">Simular Congelamiento (1 seg)</button>
+            </div>
+
+             <!-- Contenedor para el GIF de carga o el video 
+            <div class="d-flex justify-content-center align-items-center">-->
+                <!-- Imagen de carga (GIF) 
+                <img id="loadingGif" src="{% static 'image/cargandoplus.gif' %}" style="width: 100%; max-width: 600px; height: auto; margin: 0;" alt="Cargando...">-->
+                <!-- Video (oculto inicialmente) 
                 <video id="examvideo" autoplay playsinline style="width: 100%; max-width: 600px; height: auto; margin: 0; display: none;"></video>
             </div>
-            <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
-            <script>
-                const videoElement = document.getElementById('examvideo');
-                const loadingGifElement = document.getElementById('loadingGif');
-                let previousFrameData = null;
-                let noChangeDuration = 0;
-                const freezeThreshold = 500; // 0,5 segundos
 
-                async function startVideo() {
-                    try {
-                        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-                        // Ocultar el GIF y mostrar el video
-                        loadingGifElement.style.display = 'none';
-                        videoElement.style.display = 'block';
-                        videoElement.srcObject = stream; // Asignar la transmisión al elemento de video
-                        videoElement.play(); // Reproducir el video
-                        startFrameMonitoring(); // Iniciar la monitorización de frames
-                    } catch (error) {
-                        console.error('Error al acceder a la cámara: ', error);
-                        handleNoSignal(); // Manejar la falta de señal
-                    }
-                }
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="d-flex justify-content-center align-items-center border rounded">
+                        <img id="loadingGif" src="{% static 'image/cargandoplus.gif' %}" style="width: 100%; max-width: 600px; height: auto;" alt="Cargando...">
+                        <video id="examvideo" autoplay playsinline style="width: 100%; max-width: 600px; height: auto; display: none;"></video>
+                    </div>
+                    <p class="text-center text-muted mt-2">Presiona la tecla 'C' para capturar manualmente.</p>
+                </div>
 
-                function handleNoSignal() {
-                    // Ocultar el video y mostrar el GIF de carga
-                    videoElement.style.display = 'none';
-                    loadingGifElement.style.display = 'block';
-                    videoElement.srcObject = null; // Detener la transmisión
-                }
-
-                function captureFrame() {
-                    try {
-                        // Verificar si hay señal de video
-                        if (videoElement.videoWidth === 0 || videoElement.videoHeight === 0) {
-                            handleNoSignal(); // Mostrar el GIF de carga si no hay señal
-                            return null;
-                        }
-
-                        const canvas = document.createElement('canvas');
-                        canvas.width = videoElement.videoWidth;
-                        canvas.height = videoElement.videoHeight;
-                        const context = canvas.getContext('2d');
-                        context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
-                        return canvas.toDataURL('image/png');
-                    } catch (error) {
-                        console.error('Error al capturar el frame: ', error);
-                        handleNoSignal(); // Mostrar el GIF de carga si hay un error
-                        return null;
-                    }
-                }
-
-                function compareFrames(frame1, frame2) {
-                    // Comparar solo una parte de los datos para mejorar la eficiencia
-                    return frame1 && frame2 && frame1.substring(0, 1000) === frame2.substring(0, 1000);
-                }
-
-                function startFrameMonitoring() {
-                    setInterval(() => {
-                        const currentFrameData = captureFrame();
-
-                        if (currentFrameData === null) {
-                            // No hay señal de video, reiniciar el contador
-                            noChangeDuration = 0;
-                            previousFrameData = null;
-                            return;
-                        }
-
-                        if (previousFrameData && compareFrames(previousFrameData, currentFrameData)) {
-                            noChangeDuration += 200; // Incrementar si los frames son iguales
-                        } else {
-                            noChangeDuration = 0; // Reiniciar si los frames cambian
-                        }
-
-                        previousFrameData = currentFrameData;
-
-                        if (noChangeDuration >= freezeThreshold) {
-                            captureImage(); // Captura la imagen si ha estado congelada por 0,5 segundos
-                            noChangeDuration = 0; // Reiniciar el contador tras la captura
-                        }
-                    }, 200); // Comprobar cada 200 ms
-                }
-
-                function captureImage() {
-                    try {
-                        const canvas = document.createElement('canvas');
-                        canvas.width = videoElement.videoWidth;
-                        canvas.height = videoElement.videoHeight;
-                        const context = canvas.getContext('2d');
-                        context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
-
-                        const dataURL = canvas.toDataURL('image/jpeg', 0.7); // Comprimir la imagen a calidad 70%
-
-                        const formData = new FormData();
-                        formData.append('identification', document.getElementById('identification').value);
-                        formData.append('full_name', document.getElementById('full_name').value);
-                        formData.append('typeExam', document.getElementById('typeExam').value);
-                        formData.append('idExam', document.getElementById('idExam').value);
-                        formData.append('examvideo', dataURL);
-
-                        const xhr = new XMLHttpRequest();
-                        xhr.open('POST', '/exam/guardar-captura/');
-                        xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
-                        xhr.onload = function () {
-                            if (xhr.status === 200) {
-                                console.log('Captura guardada exitosamente');
-                                const audio = new Audio("{% static 'sounds/camara_5.mp3' %}");
-                                audio.play(); // Reproducir el sonido solo si la captura es exitosa
-                            } else {
-                                console.error('Error al guardar la captura:', xhr.responseText);
-                            }
-                        };
-                        xhr.onerror = function () {
-                            console.error('Error de red');
-                        };
-                        xhr.send(formData);
-                    } catch (error) {
-                        console.error('Error al capturar la imagen: ', error);
-                    }
-                }
-
-                document.addEventListener('keydown', function(event) {
-                    if (event.key === 'c') {
-                        captureImage();
-                    }
-                });
-
-                startVideo();    
-            </script>
+                <div class="col-md-4">
+                    <h5 class="text-center">Capturas Recientes</h5>
+                    <div id="thumbnail-gallery" class="border rounded p-2">
+                        <p class="text-center text-muted initial-text">Aquí aparecerán las imágenes capturadas.</p>
+                    </div>
+                </div>
+            </div>-->
         </div>
     </div>
-{% endblock %}
+    <div id="sidebar-gallery">
+        <h5 class="text-center">Capturas Recientes</h5>
+        <div id="thumbnail-gallery">
+            {% for sample in existing_samples %}
+                <!--<img src="{{ sample.sample_url.url }}" alt="Captura {{ forloop.counter }}" class="thumbnail-img">-->
+                <img src="{{ sample.sample_url.url }}" alt="Captura {{ forloop.counter }}" class="thumbnail-img">
+            {% empty %}
+                <p class="text-center initial-text">Aquí aparecerán las imágenes capturadas.</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% endblock content %}
+    {% block extra_js %}
+    <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
+    <script>
+        const videoElement = document.getElementById('examvideo');
+        const loadingGifElement = document.getElementById('loadingGif');
+        const gallery = document.getElementById('thumbnail-gallery');
+        const freezeBtn = document.getElementById('simulate-freeze-btn');
+        let previousFrameData = null;
+        let noChangeDuration = 0;
+        const freezeThreshold = 500; // 0,5 segundos
+
+        /**
+         * FUNCIÓN NUEVA: Añade una miniatura a la galería.
+         * La inserta al principio para que la más reciente esté arriba.
+         * @param {string} imageUrl - La URL de la imagen a mostrar.
+         */
+        function addThumbnail(imageUrl) {
+            // Elimina el texto inicial si es la primera imagen
+            const initialText = gallery.querySelector('.initial-text');
+            if (initialText) {
+                initialText.remove();
+            }
+
+            // Crea el elemento de la imagen
+            const img = document.createElement('img');
+            img.src = imageUrl;
+            img.className = 'thumbnail-img';
+
+            // Añade la nueva imagen al principio de la galería
+            gallery.prepend(img);
+        }
+
+        async function startVideo() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                // Ocultar el GIF y mostrar el video
+                loadingGifElement.style.display = 'none';
+                videoElement.style.display = 'block';
+                videoElement.srcObject = stream; // Asignar la transmisión al elemento de video
+                videoElement.play(); // Reproducir el video
+                startFrameMonitoring(); // Iniciar la monitorización de frames
+            } catch (error) {
+                console.error('Error al acceder a la cámara: ', error);
+                handleNoSignal(); // Manejar la falta de señal
+            }
+        }
+
+        function handleNoSignal() {
+            // Ocultar el video y mostrar el GIF de carga
+            videoElement.style.display = 'none';
+            loadingGifElement.style.display = 'block';
+            if (videoElement.srcObject) {
+                    videoElement.srcObject.getTracks().forEach(track => track.stop());
+            }
+            videoElement.srcObject = null; // Detener la transmisión
+        }
+
+        function captureFrame() {
+            try {
+                // Verificar si hay señal de video
+                if (videoElement.videoWidth === 0 || videoElement.videoHeight === 0) {
+                    handleNoSignal(); // Mostrar el GIF de carga si no hay señal
+                    return null;
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = videoElement.videoWidth;
+                canvas.height = videoElement.videoHeight;
+                const context = canvas.getContext('2d');
+                context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+                return canvas.toDataURL('image/png');
+            } catch (error) {
+                console.error('Error al capturar el frame: ', error);
+                handleNoSignal(); // Mostrar el GIF de carga si hay un error
+                return null;
+            }
+        }
+
+        function compareFrames(frame1, frame2) {
+            // Comparar solo una parte de los datos para mejorar la eficiencia
+            return frame1 && frame2 && frame1.substring(0, 1000) === frame2.substring(0, 1000);
+        }
+
+        function startFrameMonitoring() {
+            setInterval(() => {
+                const currentFrameData = captureFrame();
+
+                if (currentFrameData === null) {
+                    // No hay señal de video, reiniciar el contador
+                    noChangeDuration = 0;
+                    previousFrameData = null;
+                    return;
+                }
+
+                if (previousFrameData && compareFrames(previousFrameData, currentFrameData)) {
+                    noChangeDuration += 200; // Incrementar si los frames son iguales
+                } else {
+                    noChangeDuration = 0; // Reiniciar si los frames cambian
+                }
+
+                previousFrameData = currentFrameData;
+
+                if (noChangeDuration >= freezeThreshold) {
+                    captureImage(); // Captura la imagen si ha estado congelada por 0,5 segundos
+                    noChangeDuration = 0; // Reiniciar el contador tras la captura
+                }
+            }, 200); // Comprobar cada 200 ms
+        }
+
+        function captureImage() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = videoElement.videoWidth;
+                canvas.height = videoElement.videoHeight;
+                const context = canvas.getContext('2d');
+                context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+
+                const dataURL = canvas.toDataURL('image/jpeg', 0.7); // Comprimir la imagen a calidad 70%
+
+                const formData = new FormData();
+                formData.append('identification', document.getElementById('identification').value);
+                formData.append('full_name', document.getElementById('full_name').value);
+                formData.append('typeExam', document.getElementById('typeExam').value);
+                formData.append('idExam', document.getElementById('idExam').value);
+                formData.append('examvideo', dataURL);
+
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', '/exam/guardar-captura/');
+                xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
+                xhr.onload = function () {
+                    if (xhr.status === 200) {
+                        console.log('Captura guardada exitosamente');
+                        const audio = new Audio("{% static 'sounds/camara_5.mp3' %}");
+                        audio.play(); // Reproducir el sonido solo si la captura es exitosa
+                        const response = JSON.parse(xhr.responseText);
+                        if (response.success && response.imageUrl) {
+                            // Llama a la nueva función para añadir la miniatura
+                            addThumbnail(response.imageUrl);
+                        }
+                    } else {
+                        console.error('Error al guardar la captura:', xhr.responseText);
+                    }
+                };
+                xhr.onerror = function () {
+                    console.error('Error de red');
+                };
+                xhr.send(formData);
+            } catch (error) {
+                console.error('Error al capturar la imagen: ', error);
+            }
+        }
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'c') {
+                captureImage();
+            }
+        });
+
+        // ▼▼▼ LÓGICA NUEVA PARA EL BOTÓN DE SIMULACIÓN ▼▼▼
+        if (freezeBtn) {
+            freezeBtn.addEventListener('click', function() {
+                console.log('Simulando congelamiento por 1 segundo...');
+                // Pausa el video
+                videoElement.pause();
+                
+                // Después de 1 segundo (1000 milisegundos), reanuda el video
+                setTimeout(function() {
+                    videoElement.play();
+                    console.log('...Fin de la simulación.');
+                }, 1000);
+            });
+        }
+        // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
+
+        startVideo();    
+    </script>
+    {% endblock extra_js %}

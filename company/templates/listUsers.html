@@ -1,70 +1,144 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block content %}
-{% if message %}
-    <div id="alert-message" class="alert alert-warning" role="alert">
-        {{ message }}
+<div class="container mt-4">
+    <h2 class="mb-4">Listado de Usuarios</h2>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert {% if message.tags %}alert-{{ message.tags }}{% else %}alert-info{% endif %} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead class="thead-dark">
+                <tr>
+                    <th>Username</th>
+                    <th>Nombre Compañía</th>
+                    <th>Identificación</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for company_user in page.object_list %}
+                <tr>
+                    <td>{{ company_user.user.username }}</td>
+                    <td>{{ company_user.company_name }}</td>
+                    <td>{{ company_user.identification }}</td>
+                    <td>
+                        <a href="{% url 'company:company_edit' company_user.id %}" class="btn btn-sm btn-info">Editar</a>
+                        
+                        <button type="button" class="btn btn-sm btn-warning change-password-btn" 
+                                data-toggle="modal" 
+                                data-target="#passwordModal"
+                                data-user-id="{{ company_user.user.id }}"
+                                data-username="{{ company_user.user.username }}">
+                            Cambiar Contraseña
+                        </button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center">No hay usuarios para mostrar.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-{% endif %}
-<!--<h4 class="text-center" > {{company.company_name}} </h4>-->
-<div class="container">
-    <div class="card border-2 shadow rounded-3 my-5">
-        <div class="card-body p-4 p-sm-5">
-            <h4 class="text-center" >Listado de Usuarios </h4></br>
-            <div class="row">
-                <form id="search-form">
-                    <div class="input-group mb-2">
-                        <input type="text" class="form-control" name="search_term" placeholder="Usuario/Nombre/Apellido" style="max-width: 80%;">
-                        <div class="input-group-append">
-                            <button class="btn btn-primary" type="submit">Buscar</button> 
-                            <!--<button class="btn btn-info" type="submit">Refrescar</button>-->
-                        </div>
-                    </div>
-                </form>
-                <table class="table table-striped">
-                    <thead>
-                    <tr>
-                        <th scope="col">Compañia</th>
-                        <th scope="col">Identificatión</th>
-                        <th scope="col">Nombre Completo</th>
-                        <th scope="col">Fecha Registro</th>
-                        <th scope="col">Tipo Membresia</th>
-                        <th scope="col">Usuario</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                        {% for objeto in listUsuarios %}
-                        <tr>
-                            <td id="company_name">{{ objeto.company_name }}</td>
-                            <td>{{ objeto.identification }}</td>
-                            <td>{{ objeto.name }} {{ objeto.last_name }} </td>
-                            <td id="registration_date">{{ objeto.registration_date }}</td>
-                            <td>{{ objeto.membership.name }}</td>
-                            <!--<td><a href="{% url 'abrir_pdf' objeto.id %}" target="_blank">Abrir PDF</a></td>-->
-                            <td>
-                                <a href="{% url 'company_edit' company_id=objeto.id %}">{{objeto.user.username}}</a>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="row">
-            <div class="col">
-                {% if page.has_previous %}
-                    <a class="btn btn-primary" href="?page={{ page.previous_page_number }}">Anterior</a>
+
+    {% if page.has_other_pages %}
+    <nav aria-label="Page navigation">
+        <ul class="pagination justify-content-center">
+            {% if page.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}">Anterior</a></li>
+            {% else %}
+                <li class="page-item disabled"><span class="page-link">Anterior</span></li>
+            {% endif %}
+
+            {% for i in page.paginator.page_range %}
+                {% if page.number == i %}
+                    <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+                {% else %}
+                    <li class="page-item"><a class="page-link" href="?page={{ i }}">{{ i }}</a></li>
                 {% endif %}
-            </div>
-            <div class="col text-center">
-                Página {{ page.number }} de {{ page.paginator.num_pages }}
-            </div>
-            <div class="col text-right">
-                {% if page.has_next %}
-                    <a class="btn btn-primary" href="?page={{ page.next_page_number }}">Siguiente</a>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+            {% endfor %}
+
+            {% if page.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}">Siguiente</a></li>
+            {% else %}
+                <li class="page-item disabled"><span class="page-link">Siguiente</span></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
 </div>
 
-{% endblock %}
+
+<div class="modal fade" id="passwordModal" tabindex="-1" aria-labelledby="passwordModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="passwordModalLabel">Cambiar Contraseña para <strong id="modalUsername"></strong></h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form id="passwordChangeForm" method="POST" action="">
+        {% csrf_token %}
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="id_password">Nueva Contraseña</label>
+                <input type="password" name="password" class="form-control" required id="id_password">
+            </div>
+            <div class="form-group">
+                <label for="id_password_confirmation">Confirmar Nueva Contraseña</label>
+                <input type="password" name="password_confirmation" class="form-control" required id="id_password_confirmation">
+            </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock content %}  
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Escucha los clics en cualquier botón con la clase 'change-password-btn'
+    const changePasswordButtons = document.querySelectorAll('.change-password-btn');
+    
+    changePasswordButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            // Obtiene los datos del usuario desde los atributos 'data-*' del botón
+            const userId = this.dataset.userId;
+            const username = this.dataset.username;
+
+            // Busca el formulario y el span del título en la modal
+            const passwordForm = document.getElementById('passwordChangeForm');
+            const modalUsernameSpan = document.getElementById('modalUsername');
+            
+            // Construye la URL para la acción del formulario usando el userId
+            const actionUrl = "{% url 'company:change_user_password' 0 %}".replace('0', userId);
+            
+            // Actualiza la URL del formulario
+            passwordForm.action = actionUrl;
+            
+            // Actualiza el título de la modal con el nombre de usuario
+            modalUsernameSpan.textContent = username;
+        });
+    });
+});
+</script>
+{% endblock extra_js %}

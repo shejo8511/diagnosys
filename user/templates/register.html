@@ -1,6 +1,12 @@
 {% extends 'base.html' %}
 
 {% block content %}
+  <style>
+    /* Oculta el input de archivo por defecto */
+    #id_logo {
+        display: none;
+    }
+  </style>
   {% if message %}
     <div id="alert-message" class="alert alert-warning" role="alert">
         {{ message }}
@@ -14,9 +20,18 @@
             <form method="POST" enctype="multipart/form-data">
               <div class="form-row">
                 {% csrf_token %}
-                <div class="form-group col-md-6">
-                  <label for="inputLogo">Logo</label>
-                  {{ company_form.logo }}
+                <div class="form-group col-md-12">
+                    <label>Logo del Laboratorio</label>
+
+                    <div>
+                      <img id="logo-preview" src="#" alt="Vista previa del logo" class="img-thumbnail mb-2" style="max-width: 200px; display: none;">
+                    </div>
+                    
+                    {{ company_form.logo }}
+                    
+                    <label for="id_logo" class="btn btn-primary mt-1">
+                        <i class="fa fa-upload"></i> Seleccionar Archivo
+                    </label>
                 </div>
                 <div class="form-group col-md-6">
                   <label for="inputUsername">Username</label>
@@ -107,6 +122,27 @@
                   {{company_form.phone}}
                 </div>
               </div>
+              <div class="form-row">
+                <div class="form-row border-top pt-3 mt-3">
+                  <div class="form-group col-md-12">
+                    <div class="form-check">
+                      {{ company_form.enable_custom_signature }}
+                      <label class="form-check-label" for="{{ company_form.enable_custom_signature.id_for_label }}">
+                        {{ company_form.enable_custom_signature.label }}
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="form-group col-md-12" id="signature-text-container" style="display: none;">
+                      <label for="{{ company_form.custom_signature_text.id_for_label }}">
+                        {{ company_form.custom_signature_text.label }}
+                      </label>
+                      {{ company_form.custom_signature_text }}
+                      <small class="form-text text-muted">{{ company_form.custom_signature_text.help_text }}</small>
+                  </div>
+                </div>
+              </div>
+
               
               <button type="submit" class="btn btn-primary">REGISTRAR</button>
             </form>
@@ -116,6 +152,55 @@
     </div>
   </div>
   <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const signatureCheckbox = document.getElementById('id_enable_custom_signature');
+        const signatureContainer = document.getElementById('signature-text-container');
+        const logoInput = document.getElementById('id_logo');
+        const logoPreview = document.getElementById('logo-preview');
+
+        function toggleSignatureText() {
+            if (signatureCheckbox.checked) {
+                signatureContainer.style.display = 'block';
+            } else {
+                signatureContainer.style.display = 'none';
+            }
+        }
+
+        if (logoInput) {
+            // 3. Añade un "escuchador" que se activa cuando el usuario selecciona un archivo.
+            logoInput.addEventListener('change', function(event) {
+                
+                // 4. Obtiene el primer archivo que el usuario seleccionó.
+                const file = event.target.files[0];
+
+                // 5. Si se seleccionó un archivo...
+                if (file) {
+                    // 6. Crea un objeto FileReader para leer el contenido del archivo.
+                    const reader = new FileReader();
+
+                    // 7. Define qué hacer cuando el archivo se haya leído completamente.
+                    reader.onload = function(e) {
+                        // Asigna el resultado (una URL de datos) a la fuente (src) de la imagen.
+                        logoPreview.src = e.target.result;
+                        
+                        // Muestra el elemento de la imagen, que antes estaba oculto.
+                        logoPreview.style.display = 'block';
+                    }
+
+                    // 8. Inicia la lectura del archivo. El resultado se pasará al evento 'onload'.
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        // Comprueba el estado inicial al cargar la página
+        toggleSignatureText();
+
+        // Añade el evento para cuando el usuario haga clic en el checkbox
+        signatureCheckbox.addEventListener('change', toggleSignatureText);
+    });
+
+
     let selectorProvinceState = document.querySelector("#province");
     let selectorCityState = document.querySelector("#city");
     selectorProvinceState.disabled=true;

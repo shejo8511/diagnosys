@@ -1,14 +1,16 @@
 import json
+from django.contrib import messages
 from django.http import JsonResponse
 from django.conf import settings
-from django.shortcuts import render, redirect
+from django.contrib.auth.models import User
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.views.decorators.csrf import csrf_exempt
-from django.contrib.auth.models import User
 from django.core.paginator import Paginator, Page
 from .models import Company, Membership, Country, Province, City
 from .forms import CompanyForm, MembershipForm, CountryForm, ProvinceForm, CityForm
-from user.forms import CustomUserChangeForm
+from user.forms import CustomUserChangeForm,CustomUserEditForm,PasswordChangeForm
 from django.db.models import Q
 
 # Create your views here.
@@ -138,19 +140,14 @@ def ajax_provinces_city(request,country_id):
         'province' : resListProvince,
     })
 
-def ajax_provinces(request,company_id,country_id):
-    listProvince = Province.objects.filter(country=country_id).order_by('name')
-    resListProvince = list(listProvince.values('id', 'name'))
-    return JsonResponse({
-        'province' : resListProvince,
-    })
+def ajax_provinces(request, country_id):
+    provinces = Province.objects.filter(country_id=country_id, enabled=1).order_by('name')
+    # Devolvemos una lista de diccionarios, que es lo que JavaScript espera.
+    return JsonResponse(list(provinces.values('id', 'name')), safe=False)
 
-def ajax_citys(request,company_id,province_id):
-    listCity = City.objects.filter(province=province_id).order_by('name')
-    resListCity = list(listCity.values('id', 'name'))
-    return JsonResponse({
-        'city' : resListCity,
-    })
+def ajax_citys(request, province_id):
+    cities = City.objects.filter(province_id=province_id, enabled=1).order_by('name')
+    return JsonResponse(list(cities.values('id', 'name')), safe=False)
 
 @login_required
 @csrf_exempt
@@ -225,61 +222,68 @@ def listUsers(request):
             return render(request,'listUsers.html',context)
 
 @login_required
-@csrf_exempt
 def company_edit(request, company_id):
-    try:
-        company = Company.objects.filter(id=company_id).first()
-        country_list = Country.objects.filter(enabled=1)
-        print(" company.logo: " + str(company.logo))
-        if company:
-            user = User.objects.filter(id=company.user_id).first()
+    # Usamos get_object_or_404 para más seguridad y limpieza
+    company = get_object_or_404(Company, id=company_id)
+    user = company.user
+
+    if request.method == 'POST':
+        # Al guardar, pasamos 'instance' para que Django actualice el objeto existente
+        company_form = CompanyForm(request.POST, request.FILES, instance=company)
+        # Usamos el formulario de edición de usuario SIN contraseña
+        user_form = CustomUserEditForm(request.POST, instance=user)
+
+        if company_form.is_valid() and user_form.is_valid():
+            company_form.save()
+            user_form.save()
+            return redirect('company:listUsers') # O a donde quieras ir después de editar
+    else:
+        # Al cargar la página (GET), inicializamos los formularios con los datos existentes
+        company_form = CompanyForm(instance=company)
+        user_form = CustomUserEditForm(instance=user)
+
+    # --- LÓGICA CLAVE PARA POBLAR LOS SELECTS ---
+    # Obtenemos las listas de opciones para los menús desplegables.
+    # Estas listas se basan en los datos que la compañía ya tiene guardados.
+    provinces_list = Province.objects.filter(country=company.country, enabled=1)
+    cities_list = City.objects.filter(province=company.province, enabled=1)
+
+    # 3. Preparamos el contexto completo para el template
+    context = {
+        'company': company,
+        'company_form': company_form,
+        'user_form': user_form,
         
-        if request.method == 'POST':
-            print("POST")
-            company_form = CompanyForm(request.POST,request.FILES, instance=company)
-            user_form = CustomUserChangeForm(request.POST, instance=user)
-            print('user_form:'+str(user_form))
-            if company_form.is_valid() and user_form.is_valid():
-                company = company_form.save(commit=False)  # Evita guardar de inmediato
-                company.country = company_form.cleaned_data['country']
-                company.province = company_form.cleaned_data['province']
-                company.city = company_form.cleaned_data['city']
-                user = user_form.save(commit=False)  # Evita guardar de inmediato
-                user.set_password(user_form.cleaned_data['password1'])  # Encripta la contraseña
-                company_form.save()
-                user_form.save()
-                # Redirigir a una página de éxito o realizar cualquier otra acción necesaria
-                return redirect('home')
-        else:
-            company_form = CompanyForm(instance=company)
-            print("company_form: "+str(company_form))
-            print("company.country: "+str(company.country))
-            print("company.province: "+str(company.province))
-            print("company.city: "+str(company.city))
-            user_form = CustomUserChangeForm(instance=user)
-            
-        context = {
-            'company': company,
-            'logo': company.logo,
-            'company_form': company_form,
-            'user_form': user_form,
-            'country_list': country_list,
-            'country_id': company.country.id,
-            'province_id': company.province.id,
-            'city_id': company.city.id
-            #'logos':settings.LOGOS,
-        }
-        return render(request,'company_edit.html',context)
-        #return render(request, 'register.html', {'user_form': user_form, 'company_form': company_form})
-    except Exception as e:
-        print("566")
-        context = {
-            'message' : e,
-            'company': company,
-            'logo': company.logo,
-            'company_form': company_form,
-            'user_form': user_form,
-            'country_list': country_list
-            #'logos':settings.LOGOS,
-        }
-        return render(request, 'register.html',context) #{'message' : e,'user_form': user_form, 'company_form': company_form,'company':company})
+        # Estas son las listas completas de opciones para los menús
+        'country_list': Country.objects.filter(enabled=1),
+        'provinces_for_country': provinces_list,
+        'cities_for_province': cities_list,
+    }
+    
+    return render(request, 'company_edit.html', context)
+
+@login_required
+@require_POST # Esta vista solo debe aceptar peticiones POST
+def change_user_password(request, user_id):
+    # Obtenemos el usuario que se va a modificar
+    user_to_change = get_object_or_404(User, id=user_id)
+    
+    # Creamos una instancia del formulario con los datos enviados (request.POST)
+    form = PasswordChangeForm(request.POST)
+
+    # Validamos el formulario
+    if form.is_valid():
+        new_password = form.cleaned_data['password']
+        # Usamos set_password() para guardar la contraseña de forma segura (encriptada)
+        user_to_change.set_password(new_password)
+        user_to_change.save()
+        
+        # Añadimos un mensaje de éxito para mostrarlo en la siguiente página
+        messages.success(request, f'La contraseña del usuario {user_to_change.username} ha sido cambiada exitosamente.')
+    else:
+        # Si el formulario no es válido (ej. las contraseñas no coinciden), mostramos un error
+        # Se puede mejorar para pasar los errores del form al template
+        messages.error(request, 'Error al cambiar la contraseña: Las contraseñas no coinciden.')
+
+    # Redirigimos de vuelta a la lista de usuarios
+    return redirect('company:listUsers')

@@ -6,14 +6,13 @@
     <title>INFORME ENDOSCÓPICO</title>
     <style>
         @page {
+            size: A4;
+            margin: 0.5cm 0.5cm 1.0cm 0.5cm; /* Ajuste de márgenes */
             background-image: url('{{ logo }}');
             background-repeat: repeat;
             background-size: 100px 100px;
             background-opacity: 0.2;
-            size: a4;
-            margin: 0.5cm;
-            margin-bottom: 1.0cm;
-            
+
             @frame footer_frame {
                 -pdf-frame-content: footer_content;
                 left: 50pt;
@@ -22,66 +21,91 @@
                 height: 20pt;
             }
         }
-    
+
         /* Ajustes básicos para las tablas */
         table {
             width: 100%;
             border-collapse: collapse;
         }
-    
+
         td {
             padding: 5px;
             text-align: center;
             vertical-align: middle;
         }
-    
+
         img {
             max-width: 100%;
             height: auto;
             object-fit: contain;
         }
-    
+
+        /* Estilo para la cabecera */
+        .header {
+            margin-bottom: 20px; /* Espaciado adicional para la cabecera */
+        }
+
+        /* Estilo para el footer */
+        footer {
+            margin-top: 20px; /* Espaciado adicional para el footer */
+        }
+
+        /* Estilo para las imágenes en la cabecera */
+        .header img {
+            width: 100px;
+            height: auto;
+        }
+
+        /* Estilo para el contenido de la segunda página */
+        .second-page {
+            margin-top: 2cm; /* Margen superior para la segunda página */
+        }
     </style>
-    
 </head>
 <body>
-    <!-- Fecha Examen -->
-    <div style="text-align:right; font-size:12px; margin-bottom: 0px;">
-        <b>Fecha Examen:</b> {{ patientExam.date_exam|date:"d F Y" }}
+    <!-- Cabecera -->
+    <div class="header">
+        <!-- Fecha Examen -->
+        <div style="text-align:right; font-size:12px; margin-bottom: 0px;">
+            <b>Fecha Examen:</b> {{ patientExam.date_exam|date:"d F Y" }}
+        </div>
+
+        <!-- Título de la Informe -->
+        <div style="text-align:center; font-size:14px; padding-bottom: 0px;">
+            <b>INFORME ENDOSCÓPICO</b>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; border: 1px solid #090909;">
+            <tr>
+                <!-- Logo de la Clínica (izquierda, abarca ambas filas) -->
+                <td rowspan="2" style="width: 15%; text-align:center; padding: 1px; vertical-align: middle;">
+                    <img src="{{ logo }}" class="header-img">
+                </td>
+
+                <!-- Información de la Clínica y Especialista (centro) -->
+                <td style="width: 70%; text-align:center; font-size: 12px; padding: 5px;">
+                    <b>Clínica/Laboratorio:</b> {{ company.company_name }} - 
+                    <b>Especialista:</b> {{ company.name }} {{ company.last_name }}<br/>
+                    <b>Dirección:</b> {{ company.address }} - <b>Teléfono:</b> {{ company.phone }}
+                </td>
+
+                <!-- Logo del Examen (derecha, abarca ambas filas) -->
+                <td rowspan="2" style="width: 15%; text-align:center; padding: 1px; vertical-align: middle;">
+                    {{ nameTypeExam }}<br/>
+                    <img src="{{ logoExam }}" class="header-img">
+                </td>
+            </tr>
+
+            <tr>
+                <!-- Información del Paciente (centro, segunda fila) -->
+                <td style="width: 70%; text-align:center; font-size: 12px; padding: 5px;">
+                    <b>Datos del Paciente:</b><br/>
+                    <b>CI:</b> {{ patient.identification }} - <b>Nombre:</b> {{ patient.full_name }} - <b>Edad:</b> {{ patient.age }}
+                </td>
+            </tr>
+        </table>
     </div>
-     <!-- Título de la Informe -->
-    <div style="text-align:center; font-size:14px; padding-bottom: 0px;">
-        <b>INFORME ENDOSCÓPICO</b>
-    </div>
-    <table style="width: 100%; border-collapse: collapse; border: 1px solid #090909;">
-        <tr>
-            <!-- Logo de la Clínica (izquierda, abarca ambas filas) -->
-            <td rowspan="2" style="width: 15%; text-align:center; padding: 1px; vertical-align: middle;">
-                <img src="{{ logo }}" style="width: 100px; height: 30px; object-fit: contain;">
-            </td>
-    
-            <!-- Información de la Clínica y Especialista (centro) -->
-            <td style="width: 70%; text-align:center; font-size: 12px; padding: 5px;">
-                <b>Clínica/Laboratorio:</b> {{ company.company_name }} - 
-                <b>Especialista:</b> {{ company.name }} {{ company.last_name }}<br/>
-                <b>Dirección:</b> {{ company.address }} - <b>Teléfono:</b> {{ company.phone }}
-            </td>
-    
-            <!-- Logo del Examen (derecha, abarca ambas filas) -->
-            <td rowspan="2" style="width: 15%; text-align:center; padding: 1px; vertical-align: middle;">
-                {{ nameTypeExam }}<br/>
-                <img src="{{ logoExam }}" style="width: 65px; height: 65px; object-fit: contain;">
-            </td>
-        </tr>
-    
-        <tr>
-            <!-- Información del Paciente (centro, segunda fila) -->
-            <td style="width: 70%; text-align:center; font-size: 12px; padding: 5px;">
-                <b>Datos del Paciente:</b><br/>
-                <b>CI:</b> {{ patient.identification }} - <b>Nombre:</b> {{ patient.full_name }} - <b>Edad:</b> {{ patient.age }}
-            </td>
-        </tr>
-    </table>
+
     <!-- Tabla para las imágenes de exámenes -->
     <table>
         <tbody>
@@ -102,7 +126,7 @@
 
     <!-- Diagnóstico -->
     {% if nameTypeExam == 'GASTROSCOPIA' or nameTypeExam == 'COLONOSCOPIA' %}
-        <div>
+        <div class="second-page">
             <p style="font-size:16px"><b>Motivo del Examen.- </b> {{ patientExam.exam_reason }}</p>
             <p style="font-size:16px"><b>Resultado.- </b> {{ patientExam.results }}</p>
             <p style="font-size:16px"><b>Procedimientos Adicionales.- </b> {{ patientExam.additional_procedures }}</p>
@@ -110,25 +134,41 @@
     {% endif %}
 
     {% if patientExam.diagnostic_general %}
-        <div>
+        <div class="second-page">
             <p style="font-size:16px"><b>Diagnóstico / Resultado.- </b>{{ patientExam.diagnostic_general }}</p>
         </div>
     {% else %}
-        <div>
+        <div class="second-page">
             <p style="font-size:16px"><b>Diagnóstico / Resultado.- </b>No existe Diagnóstico general ingresado</p>
         </div>
     {% endif %}
+
+    <!-- Footer -->
     <footer>
-        <!-- Firma del Especialista -->
+        <!-- Firma del Especialista 
         <div>
             <br />
             <br />
             <p style="text-align: center;font-weight: bold;">___________________________________</p>
             <p style="text-align: center;font-weight: bold;font-size:14px;"> {{ company.name |add:' '}} {{ company.last_name  }} </p>
+        </div>-->
+
+        <div>
+        <br />
+        <br />
+        <p style="text-align: center;font-weight: bold;">___________________________________</p>
+            
+            {% if company.enable_custom_signature and company.custom_signature_text %}
+                <p style="text-align: center;font-weight: bold;font-size:14px;">{{ company.custom_signature_text|linebreaksbr }}</p>
+            {% else %}
+                <p style="text-align: center;font-weight: bold;font-size:14px;">{{ company.name|add:' ' }} {{ company.last_name }}</p>
+            {% endif %}
         </div>
 
         <!-- Dirección del Especialista -->
-        <div><p style="text-align: left;font-weight: bold;font-size:12px;">Dirección: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Teléfono: {{ company.phone }}</p></div>
+        <div>
+            <p style="text-align: left;font-weight: bold;font-size:12px;">Dirección: {{ company.address }} - {{ company.city.name }} - {{ company.country.name }} - Teléfono: {{ company.phone }}</p>
+        </div>
     </footer>
 </body>
 </html>

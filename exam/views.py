@@ -240,99 +240,65 @@ def type_exam_edit(request, type_exam_id):
 @login_required
 @csrf_exempt
 def guardar_captura(request):
-    print("======================guardar_captura============================")
     try:
-        company_user = Company.objects.filter(user_id=request.user.id).first()
-        print("Dentro de Guardar-captura: linea 162")
         if request.method == 'POST':
-            # Obtiene los datos del Paciente
+            company_user = Company.objects.filter(user_id=request.user.id).first()
             identification = request.POST.get('identification')
-            typeExam = (request.POST.get('typeExam'))
-            idExam = (request.POST.get('idExam'))
-            print("line 168 - exam/ idExam: "+str(idExam))
-            print("line 169 - exam/ typeExam: "+str(typeExam))
-            # Obtiene la captura de pantalla enviada por el cliente
+            typeExam_name = request.POST.get('typeExam') # Renombrado para evitar confusión
+            idExam = request.POST.get('idExam')
             captura_pantalla = request.POST.get('examvideo')
-            # Decodifica la captura de pantalla desde Base64
-            #imagen_decodificada = base64.b64decode(captura_pantalla.split(',')[1])
-            # Decodifica la imagen en base64
+
             format, imgstr = captura_pantalla.split(';base64,')
             imagen_decodificada = Image.open(BytesIO(base64.b64decode(imgstr)))
-
-            # Convertir la imagen a RGB si está en modo RGBA
             if imagen_decodificada.mode == 'RGBA':
                 imagen_decodificada = imagen_decodificada.convert('RGB')
 
-            sigNum = 0
-            if ExamSample.objects.filter(patientexam_id=idExam):
-                print("Si Existen")
-                num = ExamSample.objects.filter(patientexam_id=idExam).count()
-                sigNum = num + 1
-                print("line 178: sigNum: "+str(sigNum))
-            else:
-                sigNum = 1
-                print("Inicio-line 181: sigNum: "+str(sigNum))
-            # Guarda la captura de pantalla en el sistema de archivos
-            folder = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username + '/' + idExam + '_' + identification + '_'+ typeExam +'_' + dateNowEcuador())
-            url = settings.MEDIA_EXAMS_USUARIOS_URL + request.user.username + '/' + idExam + '_' + identification + '_' + typeExam + '_' + dateNowEcuador()
-            #print("folder: "+str(folder))
-            #print("url: "+str(url))
+            num_capturas = ExamSample.objects.filter(patientexam_id=idExam).count()
+            sigNum = num_capturas + 1
+
+            folder = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT, request.user.username, f"{idExam}_{identification}_{typeExam_name}_{dateNowEcuador()}")
+            url_base = os.path.join(settings.MEDIA_EXAMS_USUARIOS_URL, request.user.username, f"{idExam}_{identification}_{typeExam_name}_{dateNowEcuador()}").replace('\\', '/')
             
             if not os.path.exists(folder):
                 os.makedirs(folder)
 
-            # Guarda la imagen como un archivo .jpg
-            image_path = os.path.join(folder, f'{sigNum}_{idExam}_{identification}_{typeExam}_{dateNowEcuador()}.jpg')
+            nombre_archivo = f'{sigNum}_{idExam}_{identification}_{typeExam_name}_{dateNowEcuador()}.jpg'
+            image_path = os.path.join(folder, nombre_archivo)
             imagen_decodificada.save(image_path, format='JPEG')
 
-            # Guarda la información relacionada en la base de datos
-            name = f'{sigNum}_{idExam}_{identification}_{typeExam}_{dateNowEcuador()}.jpg'
             idPatient = consultPatient(identification, company_user.id)
-            idTypeExam = consultTypeExamNameId(typeExam)
-            print("line 197 exam/ idTypeExam: " + str(idTypeExam))
-            sample_url = f'{url}/{name}'
+            idTypeExam = consultTypeExamNameId(typeExam_name)
+            
+            url_para_guardar = f'{url_base}/{nombre_archivo}'
 
-            ResExamSample = savePatientImg(name, idPatient, idTypeExam, idExam, company_user.id, url, sample_url, request.user.id)
-            if not ResExamSample:
-                return render(request, 'stream/streamExam.html', {'message': ResExamSample, 'company': company_user})
+            # ▼▼▼ ESTA ES LA LLAMADA CORREGIDA ▼▼▼
+            exam_sample_guardado = savePatientImg(
+                name=nombre_archivo,
+                patient=idPatient,
+                typeExam=idTypeExam,
+                patientExam=idExam,
+                company=company_user.id,
+                url_folder_sample=url_base,
+                sample_url=url_para_guardar,
+                user=request.user.id
+            )
+            # ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
 
-            return JsonResponse({'success': True})
-            """else:
-                with open(os.path.join(folder, str(sigNum) +'_'+ idExam +'_'+identification +'_'+ typeExam +'_'+ dateNowEcuador() +'.jpg'), 'wb') as f:
-                    print("imagen_codificada: "+str(imagen_decodificada))
-                    if f.write(imagen_decodificada):
-                        #Nombre de la Imagen
-                        name = str(sigNum) + '_' + idExam + '_' + identification + '_'+ typeExam +'_' + dateNowEcuador() + '.jpg' 
-                        idPatient = consultPatient(identification,company_user.id)
-                        idTypeExam = consultTypeExamNameId(typeExam)
-                        print("line 197 exam/ idTypeExam: "+str(idTypeExam))
-                        sample_url = url +'/' + str(sigNum) + '_' + idExam + '_' + identification +'_'+ typeExam +'_'+ dateNowEcuador() +'.jpg'
-                        #print("name: "+name+" | idPatient: "+str(idPatient)+" | idTypeExam: "+str(idTypeExam)+" | idExam: "+str(idExam)+" | company_user.id: "+str(company_user.id)+" | url: "+url+" | sample_url: "+sample_url+" | request.user.id: "+str(request.user.id))
-                        #print("consultPatientObj(idPatient): " + str(consultPatientObj(idPatient)))
-                        #print("consultTypeExam(idTypeExam): " + str(consultTypeExam(idTypeExam)))
-                        ResExamSample = savePatientImg(name,idPatient,idTypeExam,idExam,company_user.id,url,sample_url,request.user.id)
-                        if not ResExamSample:
-                            return render(request, 'stream/streamExam.html', {'message' : ResExamSample,'company':company_user})"""
-            """else:
-                message = "La Captura no puede Guardarse no existe la Capeta para el Cliente: "+identification + " - " + full_name
-                return render(request ,'stream.html', {'message':message})
-            # Envía una respuesta de éxito al cliente
-            pathSound = path.join(settings.MEDIA_ROOT_SOUNDS, 'camara_5.mp3')
-            playsound(pathSound, use_py2=True)
-            wave_obj = sa.WaveObject(pathSound)
-            audio_data = bytes(wave_obj.audio_data)
-            wave_obj.play(audio_data)
+            if not exam_sample_guardado:
+                return JsonResponse({'error': 'No se pudo guardar la muestra en la base de datos.'}, status=500)
+            
+            # Asumo que tu función devuelve el ID, así que buscamos el objeto para obtener la URL
+            sample_obj = ExamSample.objects.get(id=exam_sample_guardado)
+            #url_correcta = sample_obj.sample_url
+            url_correcta = sample_obj.sample_url.url
+            
+            return JsonResponse({'success': True, 'imageUrl': url_correcta})
 
-            return JsonResponse({'success': True})"""
         else:
-            # Si se recibe un método de solicitud diferente, envía una respuesta de error
             return JsonResponse({'error': 'Método no permitido'}, status=405)
-        
-    #except HttpResponseServerError as message:
     except Exception as e:
-        print(f"error: {str(e)}")
+        print(f"Error en guardar_captura: {str(e)}")
         return JsonResponse({'error': str(e)}, status=500)
-        #print("error: "+ str(message))
 
 @login_required
 @csrf_exempt
@@ -490,14 +456,17 @@ def streamExam(request):
                     ruta = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username+'/', nueva_carpeta)  # une el nombre de la carpeta con el directorio
                     if not os.path.isdir(ruta):
                         os.makedirs(ruta)  #crea la carpeta en la ruta especificada
+                existing_samples = ExamSample.objects.filter(patientexam_id=patientExam).order_by('-id')
                 context = { 'company':company_user,
                         'identification':identification,
                         'birthday':birthday,
                         'full_name':full_name,
                         'typeExam':typeExam.upper(),
                         'idExam':patientExam,
-                        'username':company_user}
-                print("context: "+str(context))
+                        'username':company_user,
+                        'existing_samples': existing_samples
+                        }
+                #print("context: "+str(context))
                 return render(request, 'stream/streamExam.html',context)
         if request.method == 'GET':
             print("linea GET line 433: streamExam")

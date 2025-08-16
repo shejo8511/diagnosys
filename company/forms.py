@@ -59,7 +59,20 @@ class CompanyForm(forms.ModelForm):
     country = forms.ModelChoiceField(queryset=Country.objects.filter(enabled=1),widget=forms.Select(attrs={'class':'form-control'}))
     province = forms.ModelChoiceField(queryset=Province.objects.filter(enabled=1),widget=forms.Select(attrs={'class':'form-control'}))
     city = forms.ModelChoiceField(queryset=City.objects.filter(enabled=1),widget=forms.Select(attrs={'class':'form-control'}))
-
+    enable_custom_signature = forms.BooleanField(
+        label='Habilitar firma personalizada en reportes',
+        required=False, # Un checkbox no necesita ser requerido
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'})
+    )
+    custom_signature_text = forms.CharField(
+        label='Texto de la firma',
+        required=False, # No es requerido, solo si se activa el checkbox
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+        help_text='Este texto aparecerá como firma en los reportes si la opción está habilitada.'
+    )
     class Meta:
         model = Company
-        fields = ('company_name', 'name', 'last_name', 'identification','identification_type','phone','address','logo','country','province','city')
+        fields = ('company_name', 'name', 'last_name', 'identification',
+                  'identification_type','phone','address','logo','country',
+                  'province','city', 'enable_custom_signature', 'custom_signature_text'
+                )

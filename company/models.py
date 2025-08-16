@@ -119,6 +119,16 @@ class Company(models.Model):
     city = models.ForeignKey(City, verbose_name="Ciudad", on_delete=models.PROTECT, related_name='Ciudad')
     membership = models.ForeignKey(Membership, verbose_name="Membresia", on_delete=models.PROTECT, related_name='Membresia')
     user = models.OneToOneField(User, verbose_name='Usuario - Empresa', on_delete=models.PROTECT, related_name='Empresa')
+    enable_custom_signature = models.BooleanField(
+        verbose_name='Habilitar firma personalizada', 
+        default=False
+    )
+    custom_signature_text = models.CharField(
+        verbose_name='Texto de la firma personalizada',
+        max_length=255,
+        blank=True, 
+        null=True
+    )
     # Log
     create_by = models.ForeignKey(to=settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='comp_create_by', null=True)
     date_creation = models.DateTimeField(auto_now=True,null=True)

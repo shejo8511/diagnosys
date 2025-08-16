@@ -1,244 +1,240 @@
 {% extends 'base.html' %}
 {% load static %}
+
 {% block content %}
-  {% if message %}
-    <div id="alert-message" class="alert alert-warning" role="alert">
-        {{ message }}
-    </div>
-  {% endif %}
-  <div class="container">
-    <div class="row">
-      <!--<div class="col-sm-9 col-md-7 col-lg-12 mx-auto">-->
-        <div class="card border-2 shadow rounded-3 my-5">
-          <div class="card-body p-4 p-sm-5">
-            <form method="POST" enctype="multipart/form-data">
-              <div class="form-row">
-                {% csrf_token %}
-                <div class="form-group col-md-8">
-                  <label>Logo Compañia</label></br>
-                  {% if logo %}
-                    <img src="/media/{{logo}}" name="logo" id="logo" class="form-control" style="width:30%; height:auto;">
-                  {% else %}
-                      <p>No hay imagen cargada</p>
-                  {% endif %}
-                  <div>
-                    <input type="file" name="logo" id="logo" class="form-control">
-                  </div>
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-lg-10">
+      <div class="card border-2 shadow rounded-3 my-5">
+        <div class="card-body p-4 p-sm-5">
+
+          {% if company_form.errors or user_form.errors %}
+            <div class="alert alert-danger">
+              <p>Por favor, corrige los siguientes errores:</p>
+              {{ company_form.errors }}
+              {{ user_form.errors }}
+            </div>
+          {% endif %}
+
+          <form method="POST" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            <h4 class="card-title">Editar Compañía: {{ company.company_name }}</h4>
+            <hr>
+
+            <div class="form-group">
+              <label>Logo de la Compañía</label><br>
+              <img id="logo-preview" 
+                   src="{% if company.logo %}{{ company.logo.url }}{% else %}#{% endif %}" 
+                   alt="Vista previa del logo" 
+                   class="img-thumbnail mb-2" 
+                   style="max-width: 150px; {% if not company.logo %}display: none;{% endif %}">
+              <div>
+                <small class="form-text text-muted">Actualmente: {% if company.logo %}{{ company.logo.name }}{% else %}No hay imagen cargada.{% endif %}</small>
+                Modificar: {{ company_form.logo }}
+              </div>
+            </div>
+            <hr>
+
+            <div class="form-row">
+              <div class="form-group col-md-6">
+                <label>Razón Social</label>
+                {{ company_form.company_name }}
+              </div>
+              <div class="form-group col-md-6">
+                <label>Username</label>
+                {{ user_form.username }}
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group col-md-3">
+                <label>Tipo de Identificación</label>
+                {{ company_form.identification_type }}
+              </div>
+              <div class="form-group col-md-9">
+                <label>Número de Identificación</label>
+                {{ company_form.identification }}
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group col-md-6">
+                <label>Nombres del Contacto</label>
+                {{ company_form.name }}
+              </div>
+              <div class="form-group col-md-6">
+                <label>Apellidos del Contacto</label>
+                {{ company_form.last_name }}
+              </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label>Correo Electrónico</label>
+                    {{ user_form.email }}
                 </div>
                 <div class="form-group col-md-6">
-                  <label for="inputUsername">Username</label>
-                  {{user_form.username}}
+                    <label>Teléfono/Celular</label>
+                    {{ company_form.phone }}
                 </div>
-                <div class="form-group col-md-6">
-                    <label for="inputEmail">Correo Electronico</label>
-                    {{user_form.email}}
-                  </div>
-                <div class="form-group col-md-6">
-                  <label for="inputPassword">Contraseña</label>
-                  {{user_form.password1}}
-                </div>
-                <div class="form-group col-md-6">
-                  <label for="inputPassword2">Confirmar Contraseña</label>
-                  {{user_form.password2}}
+            </div>
+            <hr>
+
+            <div class="form-row">
+              <div class="form-group col-md-4">
+                <label for="id_country">País</label>
+                <select name="country" id="id_country" class="form-control">
+                  <option value="">Seleccione el País</option>
+                  {% for country in country_list %}
+                    <option value="{{ country.id }}" {% if country.id == company.country.id %}selected{% endif %}>{{ country.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group col-md-4">
+                <label for="id_province">Provincia</label>
+                <select name="province" id="id_province" class="form-control">
+                  <option value="">Seleccione la Provincia</option>
+                  {% for province in provinces_for_country %}
+                    <option value="{{ province.id }}" {% if province.id == company.province.id %}selected{% endif %}>{{ province.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group col-md-4">
+                <label for="id_city">Ciudad</label>
+                <select name="city" id="id_city" class="form-control">
+                  <option value="">Seleccione la Ciudad</option>
+                  {% for city in cities_for_province %}
+                    <option value="{{ city.id }}" {% if city.id == company.city.id %}selected{% endif %}>{{ city.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Dirección</label>
+              {{ company_form.address }}
+            </div>
+
+            <hr>
+
+            <h4>Firma Personalizada</h4>
+            <div class="form-row">
+              <div class="form-group col-md-12">
+                <div class="form-check">
+                  {{ company_form.enable_custom_signature }}
+                  <label class="form-check-label" for="{{ company_form.enable_custom_signature.id_for_label }}">
+                    Habilitar firma personalizada en reportes
+                  </label>
                 </div>
               </div>
-              <div class="form-row">
-                <div class="form-group col-md-6">
-                  <label for="inputCompanyName">Razon Social</label>
-                  {{company_form.company_name}}
-                </div>
-                <div class="form-group col-md-2">
-                  <label for="inputType">Tipo</label>
-                  {{company_form.identification_type}}
-                </div>
-                <div class="form-group col-md-4">
-                  <label for="inputIdentication">identification</label>
-                  {{company_form.identification}}
-                </div>
+
+              <div class="form-group col-md-12" id="signature-text-container">
+                  <label for="{{ company_form.custom_signature_text.id_for_label }}">
+                    Texto de la firma
+                  </label>
+                  {{ company_form.custom_signature_text }}
+                  <small class="form-text text-muted">Este texto aparecerá como firma en los reportes si la opción está habilitada.</small>
               </div>
-              <div class="form-row">
-                <div class="form-group col-md-6">
-                  <label for="inputPname">Nombres</label>
-                  {{company_form.name}}
-                </div>
-                <div class="form-group col-md-6">
-                  <label for="inputPname">Apellidos</label>
-                  {{company_form.last_name}}
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-group col-md-4">
-                  <label for="country_select">Pais</label>
-                  <select name="country" id='country' class="form-control" >
-                    <option value="no_country">Seleccione el Pais</option>
-                    {% for country in country_list %}
-                      <option value="{{country.pk}}" {% if country.pk == country_id %}selected{% endif %}>{{country.name}}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-                <div class="form-group col-md-4">
-                  <label for="province_select">Provincia</label>
-                  <select name="province" id='province' class="form-control" >
-                    <option value="0">Seleccione la Provincia</option>
-                    {% for p in province %}
-                      <option value="{{p.pk}}" {% if p.pk == p_id %}selected{% endif %}>{{p.name}}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-                <div class="form-group col-md-4">
-                  <label for="city_select">Ciudad</label>
-                  <select name="city" id='city' class="form-control" >
-                    <option value="no_city">Seleccione la Ciudad</option>
-                    {% for c in city %}
-                      <option value="{{c.id}}" {% if c.pk == c_id %}selected{% endif %}>{{c.name}}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-group col-md-8">
-                  <label for="inputAddress">Direccion</label>
-                  {{company_form.address}}
-                </div>
-                <div class="form-group col-md-4" >
-                  <label for="inputAddress2">Telefono/Celular</label>
-                  {{company_form.phone}}
-                </div>
-              </div>
-              <button type="submit" class="btn btn-primary">MODIFICAR</button>
-            </form>
-            <!--<img src="/static/media/logos/logo2.png" style="width:30%; height:auto;">-->
-          </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary mt-3">Guardar Cambios</button>
+          </form>
         </div>
-      <!--</div>-->
+      </div>
     </div>
   </div>
-  <script>
-    let selectorProvinceState = document.querySelector("#province");
-    let selectorCityState = document.querySelector("#city");
-    selectorProvinceState.disabled=true;
-    selectorCityState.disabled=true;
-    window.onload = function(){
-    
-      let selectorCountry = document.querySelector("#country");
-      selectorCountry.addEventListener('change',function(){
-          let country = selectorCountry.value;
-          if(country == "no_country"){
-              removeChilds(document.getElementById('province'));
-              removeChilds(document.getElementById('city'));
-              add_option_province('0', 'Seleccione la Provincia');
-              add_option_city('0', 'Seleccione la Ciudad');
-              selectorProvinceState.disabled=true;
-              selectorProvinceState.disabled=true;
-          }
-          else{
-              ajax_request_province(country);
-              selectorProvinceState.disabled=true;
-              selectorCityState.disabled=true;
-          }
-      });
+</div>
 
-      function ajax_request_province(country_id){
-          var xhttp = new XMLHttpRequest();
-          xhttp.onreadystatechange = function() {
-          if (this.readyState == 4 && this.status == 200) {
-            console.log(this.responseText);
-            res = JSON.parse(this.responseText)
-            provinces = res.province;
-            removeChilds(document.getElementById('province'));
-            removeChilds(document.getElementById('city'));
-            if (provinces.length > 0) { // Si la lista de provincias no está vacía
-              add_option_province('0', 'Seleccione la Provincia');
-              add_option_city('0', 'Seleccione la Ciudad');
-              for (const province of provinces) {
-                  add_option_province(province.id, province.name);
-                  selectorProvinceState.disabled=false;
-              }
-            } else { // Si la lista de provincias está vacía
-              add_option_province('0', 'Seleccione la Provincia'); // Agrega la opción predeterminada
-              add_option_city('0', 'Seleccione la Ciudad'); // Agrega la opción predeterminada
-              selectorProvinceState.disabled=true;
-              selectorCityState.disabled=true;
-            }
-          }
-        };
-        xhttp.open("GET", `ajax_provinces/${country_id}`, true);
-        xhttp.send();
-      }
-      
-      function add_option_province(val,text){
-        var sel = document.getElementById('province');
-            
-        // create new option element
-        var opt = document.createElement('option');
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // --- SELECTORES DE ELEMENTOS ---
+    const countrySelect = document.getElementById('id_country');
+    const provinceSelect = document.getElementById('id_province');
+    const citySelect = document.getElementById('id_city');
+    const logoInput = document.getElementById('id_logo');
+    const logoPreview = document.getElementById('logo-preview');
 
-        // create text node to add to option element (opt)
-        opt.appendChild( document.createTextNode(text) );
+    // --- LÓGICA PARA LA FIRMA PERSONALIZADA ---
+    const signatureCheckbox = document.getElementById('id_enable_custom_signature');
+    const signatureContainer = document.getElementById('signature-text-container');
 
-        // set value property of opt
-        opt.value = val; 
-
-        // add opt to end of select box (sel)
-        sel.appendChild(opt); 
-      }
-
-      let selectorProvince = document.querySelector("#province");
-      selectorProvince.addEventListener('change',function(){
-
-          let province = selectorProvince.value;
-          if(province == "no_province"){
-              removeChilds(document.getElementById('city'));
-              selectorCityState.disabled=true;
-          }
-          else{
-              ajax_request_city(province);
-              selectorCityState.disabled=false;
-          }
-      });
-
-      function ajax_request_city(province_id){
-          var xhttp = new XMLHttpRequest();
-          xhttp.onreadystatechange = function() {
-          if (this.readyState == 4 && this.status == 200) {
-            res = JSON.parse(this.responseText)
-            citys = res.city;
-            removeChilds(document.getElementById('city'));
-            if (citys.length > 0) { // Si la lista de provincias no está vacía
-              add_option_city('0', 'Seleccione la Ciudad');
-              for (const city of citys) {
-                  selectorCityState.disabled=false;
-                  add_option_city(city.id, city.name);
-              }
-            } else { // Si la lista de provincias está vacía
-              add_option_city('0', 'Seleccione la Ciudad'); // Agrega la opción predeterminada
-              selectorCityState.disabled=true;
-            }
-          }
-        };
-        xhttp.open("GET", `ajax_citys/${province_id}`, true);
-        xhttp.send();
-      }
-
-      function add_option_city(val,text){
-        var sel = document.getElementById('city');
-          
-        // create new option element
-        var opt = document.createElement('option');
-
-        // create text node to add to option element (opt)
-        opt.appendChild( document.createTextNode(text) );
-
-        // set value property of opt
-        opt.value = val; 
-
-        // add opt to end of select box (sel)
-        sel.appendChild(opt); 
-      }
-
+    function toggleSignatureText() {
+        // Si el checkbox está marcado, muestra el contenedor del texto. Si no, lo oculta.
+        if (signatureCheckbox.checked) {
+            signatureContainer.style.display = 'block';
+        } else {
+            signatureContainer.style.display = 'none';
+        }
     }
-    var removeChilds = function (node) {
-        var last;
-        while (last = node.lastChild) node.removeChild(last);
-    };
-  </script>
+
+    // Llama a la función una vez al cargar la página.
+    // Esto es MUY IMPORTANTE en un formulario de edición para mostrar el estado guardado.
+    if (signatureCheckbox) {
+        toggleSignatureText();
+
+        // Y añade el evento para cuando el usuario haga clic en el checkbox.
+        signatureCheckbox.addEventListener('change', toggleSignatureText);
+    }
+
+    // --- FUNCIONES AUXILIARES ---
+    function populateSelect(selectElement, items) {
+        const selectedValue = selectElement.value;
+        selectElement.innerHTML = '<option value="">Seleccione...</option>';
+        if (items && items.length > 0) {
+            items.forEach(item => {
+                const option = new Option(item.name, item.id);
+                selectElement.add(option);
+            });
+            selectElement.disabled = false;
+        } else {
+            selectElement.disabled = true;
+        }
+        selectElement.value = selectedValue;
+    }
+
+    // --- EVENTOS ---
+    countrySelect.addEventListener('change', function() {
+        const countryId = this.value;
+        provinceSelect.innerHTML = '<option value="">Cargando...</option>';
+        provinceSelect.disabled = true;
+        citySelect.innerHTML = '<option value="">Seleccione Provincia</option>';
+        citySelect.disabled = true;
+
+        if (countryId) {
+            const url = `{% url 'company:ajax_provinces' 0 %}`.replace('0', countryId);
+            fetch(url)
+                .then(response => response.json())
+                .then(data => populateSelect(provinceSelect, data))
+                .catch(error => console.error('Error al cargar provincias:', error));
+        }
+    });
+
+    provinceSelect.addEventListener('change', function() {
+        const provinceId = this.value;
+        citySelect.innerHTML = '<option value="">Cargando...</option>';
+        citySelect.disabled = true;
+        
+        if (provinceId) {
+            const url = `{% url 'company:ajax_cities' 0 %}`.replace('0', provinceId);
+            fetch(url)
+                .then(response => response.json())
+                .then(data => populateSelect(citySelect, data))
+                .catch(error => console.error('Error al cargar ciudades:', error));
+        }
+    });
+
+    logoInput.addEventListener('change', function(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                logoPreview.src = e.target.result;
+                logoPreview.style.display = 'block';
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+});
+</script>
 {% endblock %}
