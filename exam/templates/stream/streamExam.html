@@ -84,9 +84,11 @@
             </div>
             <p class="text-center text-muted mt-2">Presiona la tecla 'C' para capturar manualmente.</p>
 
-            <div class="text-center mt-3">
-                <button id="simulate-freeze-btn" class="btn btn-secondary">Simular Congelamiento (1 seg)</button>
-            </div>
+            {% if request.user.username == 'administrator' or request.user.username == 'shejo8511' %}
+                <div class="text-center mt-3">
+                    <button id="simulate-freeze-btn" class="btn btn-secondary">Simular Congelamiento (1 seg)</button>
+                </div>
+            {% endif %}
 
              <!-- Contenedor para el GIF de carga o el video 
             <div class="d-flex justify-content-center align-items-center">-->
@@ -129,6 +131,207 @@
     {% block extra_js %}
     <script src="{% static 'js/libs/jquery/2.1.1/jquery.min.js' %}"></script>
     <script>
+        const videoElement = document.getElementById('examvideo');
+        const loadingGifElement = document.getElementById('loadingGif');
+        const gallery = document.getElementById('thumbnail-gallery');
+        const freezeBtn = document.getElementById('simulate-freeze-btn');
+
+        // --- VARIABLES DE CONTROL ---
+        let previousPixelData = null;
+        let noChangeDuration = 0;
+        let hasCapturedForThisFreeze = false;
+
+        // --- CONFIGURACIÓN DE SENSIBILIDAD (CALIBRADA) ---
+        const freezeThreshold = 500;    // 0.5 segundos congelado para capturar
+        const checkInterval = 100;      // Comprobamos más rápido (cada 100ms) para mayor precisión
+        const pixelDiffThreshold = 2.5; // MUY ESTRICTO: Diferencia máxima permitida. Solo una pausa real pasará esto.
+        const blackLevelThreshold = 8;  // Detección de pantalla negra
+
+        // Canvas invisible y miniatura (Aumentado a 64x64 para detectar mejor si te mueves)
+        const analysisCanvas = document.createElement('canvas');
+        const analysisCtx = analysisCanvas.getContext('2d', { willReadFrequently: true });
+        analysisCanvas.width = 64;
+        analysisCanvas.height = 64;
+
+        function addThumbnail(imageUrl) {
+            const initialText = gallery.querySelector('.initial-text');
+            if (initialText) initialText.remove();
+            const img = document.createElement('img');
+            img.src = imageUrl;
+            img.className = 'thumbnail-img';
+            gallery.prepend(img);
+        }
+
+        function showLoading() {
+            videoElement.style.position = 'absolute';
+            videoElement.style.opacity = '0';
+            videoElement.style.zIndex = '-1';
+            loadingGifElement.style.display = 'block';
+        }
+
+        function showVideo() {
+            videoElement.style.display = 'block';
+            videoElement.style.position = 'relative';
+            videoElement.style.opacity = '1';
+            videoElement.style.zIndex = '1';
+            loadingGifElement.style.display = 'none';
+        }
+
+        async function startVideo() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                showVideo();
+                videoElement.srcObject = stream;
+                videoElement.play();
+                startFrameMonitoring();
+            } catch (error) {
+                console.error('Error al acceder a la cámara.');
+                showLoading();
+            }
+        }
+
+        function getLowResFrameData() {
+            try {
+                if (videoElement.readyState < 3 || videoElement.videoWidth === 0 || videoElement.videoHeight === 0) {
+                    return null;
+                }
+                analysisCtx.drawImage(videoElement, 0, 0, analysisCanvas.width, analysisCanvas.height);
+                return analysisCtx.getImageData(0, 0, analysisCanvas.width, analysisCanvas.height).data;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function isBlackScreen(data) {
+            if (!data) return true;
+            let totalBrightness = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                totalBrightness += (data[i] + data[i+1] + data[i+2]) / 3;
+            }
+            const avgBrightness = totalBrightness / (data.length / 4);
+            return avgBrightness < blackLevelThreshold;
+        }
+
+        function calculatePixelDifference(data1, data2) {
+            if (!data1 || !data2) return 1000;
+            let diffScore = 0;
+            let pixelCount = 0;
+
+            // Ahora analizamos TODOS los píxeles del cuadro 64x64 para no perder detalle de movimiento
+            for (let i = 0; i < data1.length; i += 4) {
+                const rDiff = Math.abs(data1[i] - data2[i]);
+                const gDiff = Math.abs(data1[i+1] - data2[i+1]);
+                const bDiff = Math.abs(data1[i+2] - data2[i+2]);
+                diffScore += (rDiff + gDiff + bDiff) / 3;
+                pixelCount++;
+            }
+            return diffScore / pixelCount;
+        }
+
+        function startFrameMonitoring() {
+            setInterval(() => {
+                const currentPixelData = getLowResFrameData();
+
+                if (currentPixelData === null) {
+                    showLoading();
+                    noChangeDuration = 0;
+                    previousPixelData = null;
+                    return;
+                }
+
+                if (isBlackScreen(currentPixelData)) {
+                    showLoading();
+                    noChangeDuration = 0;
+                    previousPixelData = null;
+                    hasCapturedForThisFreeze = false;
+                    return;
+                }
+
+                showVideo();
+
+                if (previousPixelData) {
+                    const diff = calculatePixelDifference(previousPixelData, currentPixelData);
+
+                    // Si la diferencia es menor a 2.5, la imagen está virtualmente idéntica (pausada)
+                    if (diff < pixelDiffThreshold) {
+                        noChangeDuration += checkInterval;
+                    } else {
+                        // Si el usuario respira, se mueve o la cámara sigue corriendo, la diferencia será mayor a 3
+                        // y esto reseteará el contador y el seguro inmediatamente.
+                        noChangeDuration = 0;
+                        hasCapturedForThisFreeze = false;
+                    }
+                }
+
+                previousPixelData = new Uint8ClampedArray(currentPixelData);
+
+                // Captura si se alcanzó el tiempo y no se ha capturado aún en esta pausa
+                if (noChangeDuration >= freezeThreshold && !hasCapturedForThisFreeze) {
+                    captureImage();
+                    hasCapturedForThisFreeze = true;
+                }
+            }, checkInterval);
+        }
+
+        function captureImage() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = videoElement.videoWidth;
+                canvas.height = videoElement.videoHeight;
+                const context = canvas.getContext('2d');
+                context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+
+                const dataURL = canvas.toDataURL('image/jpeg', 0.8);
+
+                const formData = new FormData();
+                formData.append('identification', document.getElementById('identification').value);
+                formData.append('full_name', document.getElementById('full_name').value);
+                formData.append('typeExam', document.getElementById('typeExam').value);
+                formData.append('idExam', document.getElementById('idExam').value);
+                formData.append('examvideo', dataURL);
+
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', '/exam/guardar-captura/');
+                xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
+                xhr.onload = function () {
+                    if (xhr.status === 200) {
+                        console.log('Captura guardada exitosamente');
+                        const audio = new Audio("{% static 'sounds/camara_5.mp3' %}");
+                        audio.play();
+                        const response = JSON.parse(xhr.responseText);
+                        if (response.success && response.imageUrl) {
+                            addThumbnail(response.imageUrl);
+                        }
+                    } else {
+                        console.error('Error al guardar la captura.');
+                    }
+                };
+                xhr.onerror = function () { console.error('Error de red'); };
+                xhr.send(formData);
+            } catch (error) {
+                console.error('Error al capturar la imagen.');
+            }
+        }
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key.toLowerCase() === 'c') {
+                captureImage();
+            }
+        });
+
+        if (freezeBtn) {
+            freezeBtn.addEventListener('click', function() {
+                videoElement.pause();
+                setTimeout(function() {
+                    videoElement.play();
+                }, 1000);
+            });
+        }
+
+        startVideo();
+    </script>
+
+    <!--<script>
         const videoElement = document.getElementById('examvideo');
         const loadingGifElement = document.getElementById('loadingGif');
         const gallery = document.getElementById('thumbnail-gallery');
@@ -301,5 +504,5 @@
         // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
 
         startVideo();    
-    </script>
+    </script>-->
     {% endblock extra_js %}

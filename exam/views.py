@@ -1,16 +1,15 @@
 import os
 from os import path
 import pytz
-import base64
 import json
-from PIL import Image
 from django.conf import settings
-from django.http import HttpResponse, HttpResponseServerError, FileResponse
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponse, HttpResponseServerError, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 #from django.contrib.auth.models import User
-from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import View
 from django.core.paginator import Paginator, Page
 from django.http import JsonResponse  # Añade esta línea al principio del archivo
@@ -23,15 +22,31 @@ from .forms import TypeExamForm
 from company.models import Company
 from .models import TypeExam
 from patient.models import Patient, PatientExam, ExamSample
-from patient.views import createPatient, createPatientExam, savePatientImg
+from company.selectors import company_for_actor
+from .reporting import render_pdf_bytes
+from .selectors import (
+    enabled_exam_types,
+    enabled_exams_for_actor,
+    exams_for_actor,
+    get_exam_for_actor,
+    samples_for_exam,
+)
+from .services.capture import capture_exam_sample
+from .services.exams import start_exam_session
+from .services.reports import generate_exam_report
+from .services.samples import update_exam_report_state
+from security_audit.catalog import RateScope
+from security_audit.rate_limits import (
+    consume_request_limit,
+    legacy_rate_limited_response,
+)
+
+SAFE_ERROR_MESSAGE = 'Ocurrió un error al procesar la solicitud.'
 #from channels.layers import get_channel_layer
 #from asgiref.sync import async_to_sync
 #PDF
 #from reportlab.pdfgen import canvas
 #from reportlab.lib.pagesizes import A4,landscape
-from django.template.loader import get_template
-from io import BytesIO
-from xhtml2pdf import pisa
 
 #Fechas y Horas
 def dateTimeNowEcuador():
@@ -70,7 +85,6 @@ def dateNowEcuador():
 
 # Consulta de Tipo Examen ID
 def consultTypeExam(id):
-    print("exam/ line 71 id: "+str(id))
     type_exam = TypeExam.objects.get(id=id)
     return type_exam
 
@@ -94,12 +108,10 @@ def consultPatientSampleExam(id):
 # Consulta de Tipo Examen Nombre
 def consultTypeExamNameId(name):
     try:
-        print("exam/ line 87 name: "+str(name))
         type_exam = TypeExam.objects.get(name=name)
         return type_exam.id
     except TypeExam.DoesNotExist:
         # No se encontró ningún tipo de examen con ese nombre
-        print("line 100 - exam/ except TypeExam.DoesNotExist:")
         return None
 
 # Consulta de Paciente identification
@@ -117,7 +129,6 @@ def consultPatientExam(id):
     return objPatientExam
 
 @login_required
-@csrf_exempt
 def cancel(request):
     return redirect('home')
 
@@ -125,7 +136,7 @@ def cancel(request):
 def listTypeExam(request):
     company = Company.objects.filter(user_id=request.user.id).first()
     if company:
-        listTypeExam = TypeExam.objects.filter(enabled='t').order_by('-name')
+        listTypeExam = enabled_exam_types()
         paginator = Paginator(listTypeExam, 10)  # Especifica el número de elementos por página
         page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
         page = paginator.get_page(page_number)  # Obtiene la página solicitada
@@ -137,47 +148,41 @@ def listTypeExam(request):
         return render(request,'type_exam/list_type_exam.html', context)
 
 @login_required
-@csrf_exempt
 def listExams(request):
-    company = Company.objects.filter(user_id=request.user.id).first()
-    if company:
-        listExams = PatientExam.objects.filter(enabled='t').order_by('-date_exam')
-        paginator = Paginator(listExams, 10)  # Especifica el número de elementos por página
-        page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
-        page = paginator.get_page(page_number)  # Obtiene la página solicitada
-        context = {
-            'listExams':listExams,
-            'company':company,
-            'page':page,
-            }
-        return render(request,'stream/listExams.html', context)
+    listExams = enabled_exams_for_actor(request.user)
+    paginator = Paginator(listExams, 10)  # Especifica el número de elementos por página
+    page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
+    page = paginator.get_page(page_number)  # Obtiene la página solicitada
+    context = {
+        'page':page,
+        }
+    return render(request,'stream/listExams.html', context)
 
 @login_required
-@csrf_exempt
 def detailExams(request, exam_id):
-    company = Company.objects.filter(user_id=request.user.id).first()
-    if company:
-        detailExams = PatientExam.objects.filter(id=exam_id).order_by('id')
-        exam = detailExams.first()
-        detailExamsSample = ExamSample.objects.filter(patientexam_id=exam_id).order_by('id')
-        context = {
-            'listExams':listExams,
-            'company':company,
-            'username':company,
-            'typeExam':exam.type_exam.name,
-            'datailPatient':exam.patient,
-            'detailExamsSample':detailExamsSample,
-            'exam_reason':exam.exam_reason,
-            'additional_procedures':exam.additional_procedures,
-            'diagnostic_general':exam.diagnostic_general,
-            'results':exam.results,
-            'idExam':detailExams,
-            }
-        return render(request,'stream/detailExams.html', context)
+    try:
+        exam = get_exam_for_actor(request.user, exam_id)
+    except PatientExam.DoesNotExist as exc:
+        raise Http404 from exc
+    detailExams = exams_for_actor(request.user).filter(id=exam.id).order_by('id')
+    detailExamsSample = samples_for_exam(request.user, exam).order_by('id')
+    context = {
+        'listExams':listExams,
+        'company':exam.company,
+        'username':exam.company,
+        'typeExam':exam.type_exam.name,
+        'datailPatient':exam.patient,
+        'detailExamsSample':detailExamsSample,
+        'exam_reason':exam.exam_reason,
+        'additional_procedures':exam.additional_procedures,
+        'diagnostic_general':exam.diagnostic_general,
+        'results':exam.results,
+        'idExam':detailExams,
+        }
+    return render(request,'stream/detailExams.html', context)
 
 
 @login_required
-#@csrf_exempt
 @transaction.atomic
 def typeExam(request):
     try:
@@ -188,7 +193,7 @@ def typeExam(request):
             if type_exam_form.is_valid():
                 type_exam_form.save()
                 # Recarga la lista de tipos de examen actualizada
-                listTypeExam = TypeExam.objects.filter(enabled='t').order_by('-name')
+                listTypeExam = enabled_exam_types()
                 # Actualiza el contexto con la lista nueva
                 context = {'company': company_user, 'listTypeExam': listTypeExam}
                 #return render(request, 'type_exam/list_type_exam.html',{'company': company_user})
@@ -201,149 +206,88 @@ def typeExam(request):
             #GET
             type_exam_form = TypeExamForm()
         return render(request,'type_exam/type_exam.html',{'company': company_user,'type_exam_form':type_exam_form})
-    except Exception as e:
-        return render(request, 'type_exam/type_exam.html', {'message' : e,'type_exam_form': type_exam_form,'company':company_user})
+    except Exception:
+        return render(request, 'type_exam/type_exam.html', {'message': SAFE_ERROR_MESSAGE,'type_exam_form': type_exam_form,'company':company_user})
 
 @login_required
-@csrf_exempt
 def type_exam_edit(request, type_exam_id):
     company = Company.objects.filter(user_id=request.user.id).first()
     try:
         type_exam = get_object_or_404(TypeExam, pk=type_exam_id)
-        print(" type_exam.id: " + str(type_exam.id))
-        print(" type_exam.type_exam_url: " + str(type_exam.type_exam_url))
         if request.method == 'POST':
             typeExamform = TypeExamForm(request.POST, request.FILES, instance=type_exam)
-            print("POST")
-            print('POST LINE 172 type_exam.type_exam_url: '+ str(type_exam.type_exam_url))
             if typeExamform.is_valid():
                 #type_exam = typeExamform.save(commit=False)
                 type_exam.type_exam_url = typeExamform.cleaned_data['type_exam_url']
                 
-                print('POST LINE 174 typeExamform.cleaned_data[type_exam_url]: '+ str(typeExamform.cleaned_data['type_exam_url']))
                 
                 typeExamform.save()
                 return redirect('list_type_exam')
         else:
-            print("GET")
             type_exam_form = TypeExamForm(instance=type_exam)
 
         context = {'type_exam_form':type_exam_form,'examlogo':type_exam.type_exam_url,'company':company}
-        print("line 181 type_exam.type_exam_url: "+str(type_exam.type_exam_url))
         return render(request,'type_exam/type_exam_edit.html',context)
 
-    except Exception as e:
-        print("linea: 185 "+str(e))
-        context = {'message' : e,'type_exam_form':type_exam_form,'examlogo':type_exam.type_exam_url,'company':company}
+    except Exception:
+        context = {'message': SAFE_ERROR_MESSAGE,'type_exam_form':type_exam_form,'examlogo':type_exam.type_exam_url,'company':company}
         return render(request, 'type_exam/list_type_exam.html',context)
 
 @login_required
-@csrf_exempt
 def guardar_captura(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Método no permitido'}, status=405)
+
+    rate_decision = consume_request_limit(
+        request, RateScope.CAPTURE, f"exam:{request.POST.get('idExam', '')}"
+    )
+    if not rate_decision.allowed:
+        return legacy_rate_limited_response(rate_decision, json=True)
+
     try:
-        if request.method == 'POST':
-            company_user = Company.objects.filter(user_id=request.user.id).first()
-            identification = request.POST.get('identification')
-            typeExam_name = request.POST.get('typeExam') # Renombrado para evitar confusión
-            idExam = request.POST.get('idExam')
-            captura_pantalla = request.POST.get('examvideo')
-
-            format, imgstr = captura_pantalla.split(';base64,')
-            imagen_decodificada = Image.open(BytesIO(base64.b64decode(imgstr)))
-            if imagen_decodificada.mode == 'RGBA':
-                imagen_decodificada = imagen_decodificada.convert('RGB')
-
-            num_capturas = ExamSample.objects.filter(patientexam_id=idExam).count()
-            sigNum = num_capturas + 1
-
-            folder = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT, request.user.username, f"{idExam}_{identification}_{typeExam_name}_{dateNowEcuador()}")
-            url_base = os.path.join(settings.MEDIA_EXAMS_USUARIOS_URL, request.user.username, f"{idExam}_{identification}_{typeExam_name}_{dateNowEcuador()}").replace('\\', '/')
-            
-            if not os.path.exists(folder):
-                os.makedirs(folder)
-
-            nombre_archivo = f'{sigNum}_{idExam}_{identification}_{typeExam_name}_{dateNowEcuador()}.jpg'
-            image_path = os.path.join(folder, nombre_archivo)
-            imagen_decodificada.save(image_path, format='JPEG')
-
-            idPatient = consultPatient(identification, company_user.id)
-            idTypeExam = consultTypeExamNameId(typeExam_name)
-            
-            url_para_guardar = f'{url_base}/{nombre_archivo}'
-
-            # ▼▼▼ ESTA ES LA LLAMADA CORREGIDA ▼▼▼
-            exam_sample_guardado = savePatientImg(
-                name=nombre_archivo,
-                patient=idPatient,
-                typeExam=idTypeExam,
-                patientExam=idExam,
-                company=company_user.id,
-                url_folder_sample=url_base,
-                sample_url=url_para_guardar,
-                user=request.user.id
-            )
-            # ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
-
-            if not exam_sample_guardado:
-                return JsonResponse({'error': 'No se pudo guardar la muestra en la base de datos.'}, status=500)
-            
-            # Asumo que tu función devuelve el ID, así que buscamos el objeto para obtener la URL
-            sample_obj = ExamSample.objects.get(id=exam_sample_guardado)
-            #url_correcta = sample_obj.sample_url
-            url_correcta = sample_obj.sample_url.url
-            
-            return JsonResponse({'success': True, 'imageUrl': url_correcta})
-
-        else:
-            return JsonResponse({'error': 'Método no permitido'}, status=405)
-    except Exception as e:
-        print(f"Error en guardar_captura: {str(e)}")
-        return JsonResponse({'error': str(e)}, status=500)
+        result = capture_exam_sample(
+            actor=request.user,
+            exam_id=request.POST.get('idExam'),
+            identification=request.POST.get('identification'),
+            type_exam_name=request.POST.get('typeExam'),
+            encoded_image=request.POST.get('examvideo'),
+        )
+        return JsonResponse({
+            'success': True,
+            'imageUrl': result.sample.sample_url.url,
+        })
+    except (PatientExam.DoesNotExist, PermissionDenied) as exc:
+        raise Http404 from exc
+    except Exception:
+        return JsonResponse({'error': SAFE_ERROR_MESSAGE}, status=500)
 
 @login_required
-@csrf_exempt
-@transaction.atomic
 def videoStream(request):
-    company_user = Company.objects.filter(user_id=request.user.id).first()
+    company_user = company_for_actor(request.user)
     
     try:
         if request.method == 'POST':
+            rate_decision = consume_request_limit(request, RateScope.EXAM_CREATE)
+            if not rate_decision.allowed:
+                return legacy_rate_limited_response(rate_decision)
             identification = request.POST.get('identification')
             birthday = request.POST.get('birthday')
             full_name = request.POST.get('full_name')
-            typeExamId = request.POST.get('typeExam')
-            #print("exam/ line 231: typeExamId: " + str(typeExamId))
-            typeExam = consultTypeExamIdName(typeExamId)
-            # Crea el Paciente o devulve el paciente si existe
-            #print("exam/ line 234: typeExam: " + typeExam.upper())
-            objPatient = createPatient(identification,full_name,company_user.id,birthday,request.user.id)
-            #print("line 226: objPatient; "+str(objPatient))
-            #print("line 227: company_user; "+str(company_user))
-            #print("line 228: company_user.id; "+str(company_user.id))
-            #print("line 229: consultTypeExamName(request.POST.get('typeExam')); "+str(consultTypeExam(request.POST.get('typeExam'))))
-            #print("line 241: exam/")
-            
-            # Verfica que el paciente se creo o devuelve el id del paciente
-            if objPatient:
-                #print("line 190: objPatient; "+str(objPatient))
-                patientExam = createPatientExam(objPatient,typeExamId,company_user.id,request.user.id)
-                #print("linea 192: patientExam: "+str(patientExam))
-                if os.path.isdir((settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username)):
-                    #Crear Carpeta
-                    #print("exam/ line 237")
-                    nueva_carpeta = str(str(patientExam) + '_' +request.POST.get('identification')) + '_' + typeExam.upper() + '_' + dateNowEcuador()
-                    #directorio = os.getcwd()  # obtiene el directorio actual
-                    ruta = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username+'/', nueva_carpeta)  # une el nombre de la carpeta con el directorio
-                    if not os.path.isdir(ruta):
-                        os.makedirs(ruta)  #crea la carpeta en la ruta especificada
-                context = { 'company':company_user,
-                        'identification':identification,
-                        'birthday':birthday,
-                        'full_name':full_name,
-                        'typeExam':typeExam.upper(),
-                        'idExam':patientExam,
-                        'username':company_user}
-                return render(request, 'stream/videoStream.html',context)
+            session = start_exam_session(
+                actor=request.user,
+                identification=identification,
+                full_name=full_name,
+                birthday=birthday,
+                type_exam_id=request.POST.get('typeExam'),
+            )
+            context = { 'company':session.company,
+                    'identification':identification,
+                    'birthday':birthday,
+                    'full_name':full_name,
+                    'typeExam':session.type_exam.name.upper(),
+                    'idExam':session.exam.pk,
+                    'username':session.company}
+            return render(request, 'stream/videoStream.html',context)
         if request.method == 'GET':
             #print("linea 208: videoStream")
             #type_exams = TypeExam.objects.filter(enabled=1)
@@ -354,11 +298,11 @@ def videoStream(request):
             #}
             return redirect("home")
             #return render(request, "home.html", context)
-    except Exception as e:
+    except Exception:
         #company_user = Company.objects.filter(user_id=request.user.id).first()
         #print("linea 212: videoStream-company_user: "+str(company_user))
         #print("linea 213: videoStream-e: "+str(e))
-        return render(request, 'home.html', {'message' : e,'company':company_user})
+        return render(request, 'home.html', {'message': SAFE_ERROR_MESSAGE,'company':company_user})
 
 #def createPDF(iduser,idExam):
     #print("line 251 - user: "+ str(iduser))
@@ -391,7 +335,6 @@ def videoStream(request):
         list_img_select = ExamSample.objects.filter(patientexam=idExam,select = 1)
         #print("line 293 - list_img_select: " + str(list_img_select))
         for img in list_img_select:
-            print("line 295 - img: "+ str(img.id))
             objExamPatient = ExamSample.objects.get(id=img.id)
             imagenes.append([objExamPatient.name+'.jpg'])
         #print("imagenes 298: "+str(imagenes))
@@ -410,66 +353,46 @@ def videoStream(request):
         pdf.grid(xlist, ylist)
 
         # Guardar y cerrar el PDF
-        print("linea 314 : generate_pdf")
         pdf.save()
-        print("linea 316 : generate_pdf")
         return True
         #print("linea 321 : username: "+username)
         #print("linea 322 : idExam: "+idExam)
         #download_pdf(username,idExam)
-    except Exception as e:
-        return render(request, 'reports/examsSelect.html', {'message' : e,'company':company_user})
+    except Exception:
+        return render(request, 'reports/examsSelect.html', {'message': SAFE_ERROR_MESSAGE,'company':company_user})
 
 @login_required
-@csrf_exempt
 def streamExam(request):
-    company_user = Company.objects.filter(user_id=request.user.id).first()
-    print("linea POST line 391: streamExam")
+    company_user = company_for_actor(request.user)
     try:
         if request.method == 'POST':
-            print("linea POST line 394: streamExam")
+            rate_decision = consume_request_limit(request, RateScope.EXAM_CREATE)
+            if not rate_decision.allowed:
+                return legacy_rate_limited_response(rate_decision)
             identification = request.POST.get('identification')
             birthday = request.POST.get('birthday')
             full_name = request.POST.get('full_name')
-            typeExamId = request.POST.get('typeExam')
-            #print("exam/ line 231: typeExamId: " + str(typeExamId))
-            typeExam = consultTypeExamIdName(typeExamId)
-            # Crea el Paciente o devulve el paciente si existe
-            #print("exam/ line 234: typeExam: " + typeExam.upper())
-            objPatient = createPatient(identification,full_name,company_user.id,birthday,request.user.id)
-            #print("line 226: objPatient; "+str(objPatient))
-            #print("line 227: company_user; "+str(company_user))
-            #print("line 228: company_user.id; "+str(company_user.id))
-            #print("line 229: consultTypeExamName(request.POST.get('typeExam')); "+str(consultTypeExam(request.POST.get('typeExam'))))
-            #print("line 241: exam/")
-            
-            # Verfica que el paciente se creo o devuelve el id del paciente
-            if objPatient:
-                #print("line 190: objPatient; "+str(objPatient))
-                patientExam = createPatientExam(objPatient,typeExamId,company_user.id,request.user.id)
-                #print("linea 192: patientExam: "+str(patientExam))
-                if os.path.isdir((settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username)):
-                    #Crear Carpeta
-                    #print("exam/ line 237")
-                    nueva_carpeta = str(str(patientExam) + '_' +request.POST.get('identification')) + '_' + typeExam.upper() + '_' + dateNowEcuador()
-                    #directorio = os.getcwd()  # obtiene el directorio actual
-                    ruta = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username+'/', nueva_carpeta)  # une el nombre de la carpeta con el directorio
-                    if not os.path.isdir(ruta):
-                        os.makedirs(ruta)  #crea la carpeta en la ruta especificada
-                existing_samples = ExamSample.objects.filter(patientexam_id=patientExam).order_by('-id')
-                context = { 'company':company_user,
-                        'identification':identification,
-                        'birthday':birthday,
-                        'full_name':full_name,
-                        'typeExam':typeExam.upper(),
-                        'idExam':patientExam,
-                        'username':company_user,
-                        'existing_samples': existing_samples
-                        }
-                #print("context: "+str(context))
-                return render(request, 'stream/streamExam.html',context)
+            session = start_exam_session(
+                actor=request.user,
+                identification=identification,
+                full_name=full_name,
+                birthday=birthday,
+                type_exam_id=request.POST.get('typeExam'),
+            )
+            existing_samples = samples_for_exam(
+                request.user, session.exam
+            ).order_by('-id')
+            context = { 'company':session.company,
+                    'identification':identification,
+                    'birthday':birthday,
+                    'full_name':full_name,
+                    'typeExam':session.type_exam.name.upper(),
+                    'idExam':session.exam.pk,
+                    'username':session.company,
+                    'existing_samples': existing_samples
+                    }
+            return render(request, 'stream/streamExam.html',context)
         if request.method == 'GET':
-            print("linea GET line 433: streamExam")
             #type_exams = TypeExam.objects.filter(enabled=1)
             #type_exams_list = list(type_exams.values('id', 'name'))
             #context = {
@@ -478,11 +401,11 @@ def streamExam(request):
             #}
             return redirect("home")
             #return render(request, "home.html", context)
-    except Exception as e:
+    except Exception:
         #company_user = Company.objects.filter(user_id=request.user.id).first()
         #print("linea 212: videoStream-company_user: "+str(company_user))
         #print("linea 213: videoStream-e: "+str(e))
-        return render(request, 'home.html', {'message' : e,'company':company_user})
+        return render(request, 'home.html', {'message': SAFE_ERROR_MESSAGE,'company':company_user})
 #def createPDF(iduser,idExam):
     #print("line 251 - user: "+ str(iduser))
     #print("line 252 - idExam: "+ str(idExam))
@@ -514,7 +437,6 @@ def streamExam(request):
         list_img_select = ExamSample.objects.filter(patientexam=idExam,select = 1)
         #print("line 293 - list_img_select: " + str(list_img_select))
         for img in list_img_select:
-            print("line 295 - img: "+ str(img.id))
             objExamPatient = ExamSample.objects.get(id=img.id)
             imagenes.append([objExamPatient.name+'.jpg'])
         #print("imagenes 298: "+str(imagenes))
@@ -533,15 +455,13 @@ def streamExam(request):
         pdf.grid(xlist, ylist)
 
         # Guardar y cerrar el PDF
-        print("linea 314 : generate_pdf")
         pdf.save()
-        print("linea 316 : generate_pdf")
         return True
         #print("linea 321 : username: "+username)
         #print("linea 322 : idExam: "+idExam)
         #download_pdf(username,idExam)
-    except Exception as e:
-        return render(request, 'reports/examsSelect.html', {'message' : e,'company':company_user})
+    except Exception:
+        return render(request, 'reports/examsSelect.html', {'message': SAFE_ERROR_MESSAGE,'company':company_user})
     """context = { 'company':company_user,
                         #'identification':objPatient[0]['identification'],
                         #'birthday':birthday,
@@ -559,137 +479,44 @@ def streamExam(request):
 
 #Renderiza el HTML para Crear el PDF
 def render_to_pdf(template_src,iduser, context_dict={}):
-    ##Imagen de Marca de AGUA
-    #company_user = Company.objects.filter(user_id=request.user.id).first()
-    company = Company.objects.get(user_id=iduser)
-    logo = company.logo #settings.STATIC_IMG_URL + 'noLogo.jpg'
-    logoUrl = settings.MEDIA_ROOT +'/' + str(logo)
-    print("352 logoUrl-renderToPDF: "+str(logoUrl))
-    
-
-    template = get_template(template_src)
-    html  = template.render(context_dict)
-    result = BytesIO()
-    pdf = pisa.pisaDocument(BytesIO(html.encode("utf-8")), result,encoding='utf-8')
-    if not pdf.err:
-        #image = Image.open(logoUrl)
-        #pdf.add_watermark(image=image,position='center',opacity=0.5)
-        return HttpResponse(result.getvalue(), content_type='application/pdf')
+    """Compatibility HTTP adapter around the domain PDF byte renderer."""
+    Company.objects.get(user_id=iduser)
+    content = render_pdf_bytes(template_src, context_dict)
+    if content is not None:
+        return HttpResponse(content, content_type='application/pdf')
     return None
 
 # Clase para Reporte.
 class ReportExam01(View):
 
+    @staticmethod
     def getPDF(iduser,username,idExam):
-        print("==========get-ReportExam01=============")
-        #identification = str(request.GET.get('identification'))
-        ruta_imagenes = ExamSample.objects.filter(patientexam_id=idExam).first()
-        examPatient = PatientExam.objects.filter(id=idExam).first()
-        patient = Patient.objects.filter(id=examPatient.patient_id).first()
-        patientExam = PatientExam.objects.filter(id=idExam).first()
-        nameTypeExam = patientExam.type_exam.name
-        logoExam = patientExam.type_exam.type_exam_url
-        #print("line 375 - patientExam.type_exam: " +str(patientExam.type_exam))
-        #print("line 376 - patientExam.type_exam.name: " +str(patientExam.type_exam.name))
-        #Ruta donde se encuentran las imágenes
-        #print("line 322 - examPatient.type_exam: " +str(examPatient.type_exam))
-        #RUTA Y CODIGO ANTINGUO PDF E IMAGEN
-        #ruta_dir_pdf = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
-        #rutaImg = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
-        #RUTA Y CODIGO NUEVO PDF E IMAGEN
-        ruta_dir_pdf = str(settings.MEDIA_EXAM_PDF + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam.name) +'_'+ dateNowEcuador()+'/')
-        rutaImg = str(settings.EXAMS_SAMPLE_ROOT + username +'/'+ idExam + '_' + patient.identification + '_' + str(examPatient.type_exam.name) +'_'+ dateNowEcuador()+'/')
-        #rutaImg = str('media/exams/usuario/'+ username + '/' + idExam + '_' + patient.identification + '_' + str(examPatient.type_exam) +'_'+ dateNowEcuador()+'/')
-        print("linea 381: rutaImg: "+str(rutaImg))
-        #nombre_pdf = str(identification + '_EXAM_'+ dateNowEcuador()+'.pdf')
-        #ruta_pdf = settings.MEDIA_EXAM_USUARIOS_ROOT +request.user.username+'/'+identification+'_'+dateNowEcuador()+'/'+identification+'_EXAM_'+dateNowEcuador()+".pdf"
-        #imagenes = [os.path.join(ruta_imagenes, f) for f in os.listdir(ruta_imagenes) if os.path.isfile(os.path.join(ruta_imagenes, f))]
-        #imagenes = [archivo for archivo in os.listdir(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username +'/'+ identification +'_'+ dateNowEcuador()) if archivo.endswith(".jpg")]
-        imagenes = []
-        diagnostic = []
-        #list_img_select = ExamSample.objects.filter(patientexam=idExam,select = 1)
-        #print("line 329 - list_img_select: " + str(list_img_select))
-        # Consulta que extrae un objeto específico
-        # Consulta que devuelve un objeto con los valores de los campos especificados
-        sample_exam = ExamSample.objects.filter(patientexam=idExam, select=1).all()
-        #print("line 337 - sample_exam: " + str(sample_exam))
-        #for sample in sample_exam:
-        #    print("line 333 - id: "+ str(sample.id))
-        #    print("line 334 - sample_url: "+ str(sample.sample_url))
-        #    print("line 335 - diagnostic: "+ str(sample.diagnostic))
-            #objExamPatient = ExamSample.objects.get(id=img.id)
-            #imagenes.append(objExamPatient.sample_url)
-            #diagnostic.append(objExamPatient.diagnostic)
-
-
-        #grupos = [imagenes[i:i+3] for i in range(0, len(imagenes), 3)]
-        #grupos_dig = [diagnostic[i:i+3] for i in range(0, len(diagnostic), 3)]
-        #primeros_seis_imagenes = imagenes[:6]
-        #print("grupos 350: "+str(grupos))
-        #print("grupos_dig 351: "+str(grupos_dig))
-        ##=================##
-        company = Company.objects.get(user_id=iduser)
-        #patient = PatientExam.objects.get(identification=examPatient.identification,date_exam=dateNowEcuador())
-        #nombreCompany = company.company_name
-        logo = company.logo #settings.STATIC_IMG_URL + 'noLogo.jpg'
-        #print("357 logo: "+str(logo))
-        logoUrl = settings.MEDIA_ROOT +'/' + str(logo)
-        logoExamUrl = settings.MEDIA_ROOT +'/' + str(logoExam)
-        #print("456 logoUrl: "+str(logoUrl))
-        #print("457 logoExamUrl: "+str(logoExamUrl))
-        #print("identification: " + str(identification))
-        #print("*args: " + str(*args))
-        
-        data = {
-            'patient': patient,
-            'patientExam':patientExam,
-            'logo':logoUrl,
-            'logoExam':logoExamUrl,
-            'company': company,
-            'nameTypeExam':nameTypeExam,
-            #'grupos':grupos,
-            #'grupos_dig':grupos_dig,
-            'sample_exam':sample_exam,
-            'rutaImg':rutaImg
-        }
-        #request_path = request.path
-        #print(request_path)
-        # Guarda el PDF en la ruta especificada
-        print("line 433: "+str(iduser))
-        pdf = render_to_pdf('reports/reportExam01.html', iduser, data)
-        print("line 435" + str(pdf))
-        if pdf:
-            print("line 437")
-            print("line 438 settings.BASE_DIR: "+str(settings.BASE_DIR))
-            nombrePDF = idExam + '_' + patient.identification + '_' + str(examPatient.type_exam.name) + '_' + dateNowEcuador()+'.pdf'
-            ruta_pdf = os.path.join(str(settings.BASE_DIR) + ruta_dir_pdf, nombrePDF)
-            print("line 441 ruta_pdf: " + str(ruta_pdf))
-            if os.path.exists(ruta_pdf) and os.path.isfile(ruta_pdf):
-                os.remove(ruta_pdf)
-                print("======== Se borro el PDF=====")
-            examPatient.exam_url = ruta_dir_pdf + nombrePDF
-            with open(ruta_pdf, 'wb') as f:
-                f.write(pdf.content)
-            examPatient.save()
-            print("======== Se CREO el PDF=====")
-        response = HttpResponse(pdf, content_type='application/pdf')
-        response['Content-Disposition'] = 'attachment; filename="'+nombrePDF+'.pdf"'
+        actor = get_user_model().objects.get(id=iduser)
+        try:
+            report = generate_exam_report(
+                actor=actor,
+                username=username,
+                exam_id=idExam,
+            )
+        except (PatientExam.DoesNotExist, PermissionDenied) as exc:
+            raise Http404 from exc
+        response = HttpResponse(report.content, content_type='application/pdf')
+        response['Content-Disposition'] = (
+            'attachment; filename="' + report.filename + '.pdf"'
+        )
         return response
 
     def guardarPDF(request,pdf):
         pass
 
 @login_required
-@csrf_exempt
 #@transaction.atomic
 def examsSelect(request):
-    print("===============line 461 examsSelect - linea 457: ========= "+str(request))
-    company_user = Company.objects.filter(user_id=request.user.id).first()
+    company_user = company_for_actor(request.user)
     
     try:
         # bucle que Redirige hacia el home de la aplicacion
         action = request.GET.get('action')
-        print("action: "+str(action))
         if action == 'cancel':
             # Lógica para cancelar
             return redirect('home')  # Redirige al home o realiza otra acción
@@ -699,104 +526,48 @@ def examsSelect(request):
         diagnostic_list = []
         select_list = []
         if request.method == 'POST':
-            print("======== linea 473 POST ======")
+            rate_decision = consume_request_limit(
+                request,
+                RateScope.REPORT_GENERATION,
+                f"exam:{request.POST.get('idExam', '')}",
+            )
+            if not rate_decision.allowed:
+                return legacy_rate_limited_response(rate_decision)
             idExam = request.POST.get('idExam')
-            print("======== line 475 POST idExam: ======="+str(idExam))
-            objPatientExam = consultPatientExam(idExam)
-            print("======== line 475 POST objPatientExam: ======="+str(objPatientExam))
             diagnostic_general = request.POST.get('diagnostic_general')
-            
-            if objPatientExam.type_exam.name == 'GASTROSCOPIA' or objPatientExam.type_exam.name == 'COLONOSCOPIA':
-                exam_reason = request.POST.get('exam_reason')
-                results = request.POST.get('results')
-                additional_procedures = request.POST.get('additional_procedures')
-            else:
-                exam_reason = ""
-                results = ""
-                additional_procedures = ""
-            
-            print("POST - linea 489: diagnostic_general "+str(diagnostic_general))
-            print("POST - linea 490: exam_reason = "+str(exam_reason))
-            print("POST - linea 491: results = "+str(results))
-            print("POST - linea 492: additional_procedures = "+str(additional_procedures))
-            #listSamplesExam = request.POST.getlist('listSamplesExam')
+            exam_reason = request.POST.get('exam_reason')
+            results = request.POST.get('results')
+            additional_procedures = request.POST.get('additional_procedures')
             select_value = request.POST.getlist('select')
-            print("select_value - linea 495: " + str(select_value))
-            
-            #Valida si es mayor a 9 imagenes seleccionadas
-            """if len(select_list) > 9:
-                print("select_list line 438: " + str(select_list))
-                print("No puede seleccionar más de 9 elementos")
-                message = "No puede seleccionar más de 9 elementos"
-                print("linea 419: GET examsSelect")
-                idExam = request.POST.get('idExam')
-                print("linea 421: GET idExam: " + str(idExam))
-                objExamPatient = PatientExam.objects.filter(id=idExam,company=company_user.id).values()
-                objPatient = consultPatientObj(objExamPatient[0]['patient_id'])
-                listSamplesExam = ExamSample.objects.filter(patientexam_id=idExam)
-                birthday = objPatient[0]['birthday'].strftime('%Y-%m-%d')
-                diagnostic_general = objExamPatient[0]['diagnostic_general']
-                context = { 'company':company_user,
-                            'identification':objPatient[0]['identification'],
-                            'birthday':birthday,
-                            'full_name':objPatient[0]['full_name'],
-                            'typeExam':consultTypeExam(objExamPatient[0]['type_exam_id']),
-                            'idExam':idExam,
-                            'listSamplesExam':listSamplesExam,
-                            'diagnostic_general': diagnostic_general,
-                            'message' : message,
-                }
-                return render(request, 'reports/examsSelect.html', context)"""
 
-            # Create List for Select
             for row in select_value:
                 id_object, select = row.split(',')
                 select_list.append([id_object, select])
 
             diagnostic = request.POST.getlist('diagnostic')
-            #print("diagnostic_list - linea 238: " + str(diagnostic))
-            
-            # Create List for diagnostic
             for select_value, diagnostic in zip(select_value, diagnostic):
                 id_object, value = select_value.split(',')
                 diagnostic_list.append([id_object,diagnostic])
-            
-            #print("diagnostic_list - linea 244: " + str(diagnostic_list))
-            
-            #Update Select
-            for row_select in select_list:
-                id_select, select = row_select
-                objSampleExam = consultPatientSampleExam(id_select)
-                objSampleExam.select = True
-                objSampleExam.save()
-                #print("id_select - linea 258: " + str(id_select))
-                #print("select - linea 259: " + str(select))
-            
-            #Update Diagnostic
-            for row_diagnostic in diagnostic_list:
-                id_diagnostic, diagnostic = row_diagnostic
-                objSampleExam = consultPatientSampleExam(id_diagnostic)
-                objSampleExam.diagnostic = diagnostic
-                objSampleExam.save()
-                #print("id_diagnostic - linea 248: " + str(id_diagnostic))
-                #print("diagnostic - linea 249: " + str(diagnostic))
-                # Buscar el objeto en la base de datos
-                #object = get_object_by_id(id_object)
 
-                # Actualizar el objeto en la base de datos
-                #object.status = True
-                #update_object(object)
-            print("POST - linea 560: ")
-            #objPatientExam = consultPatientExam(idExam)
-            #print("POST - linea 562: "+str(idExam))
-            #print("POST - linea 563: "+str(objPatientExam.type_exam_id.name))
-            objPatientExam.diagnostic_general = diagnostic_general
-            objPatientExam.exam_reason = exam_reason
-            objPatientExam.results = results
-            objPatientExam.additional_procedures = additional_procedures
-
-            objPatientExam.save()
-            print("line 570 - ExamSample: ")
+            try:
+                update_exam_report_state(
+                    actor=request.user,
+                    exam_id=idExam,
+                    selected_sample_ids=[row[0] for row in select_list],
+                    sample_diagnostics={
+                        row[0]: row[1] for row in diagnostic_list
+                    },
+                    diagnostic_general=diagnostic_general,
+                    exam_reason=exam_reason,
+                    results=results,
+                    additional_procedures=additional_procedures,
+                )
+            except (
+                PatientExam.DoesNotExist,
+                ExamSample.DoesNotExist,
+                PermissionDenied,
+            ) as exc:
+                raise Http404 from exc
             ReportExam01.getPDF(request.user.id,request.user.username,idExam)
             #print("line 383 - idExam: " + str(idExam))
             #if generate_pdf(request.user.id,request.user.username,idExam):
@@ -815,18 +586,17 @@ def examsSelect(request):
             }
             return redirect("home")
         if request.method == 'GET':
-            print("linea 589: GET examsSelect")
             idExam = request.GET.get('idExam')
-            print("linea 591: GET idExam: " + idExam)
-            objExamPatient = PatientExam.objects.filter(id=idExam,company=company_user.id).values()
-            objPatient = consultPatientObj(objExamPatient[0]['patient_id'])
-            listSamplesExam = ExamSample.objects.filter(patientexam_id=idExam)
-            birthday = objPatient[0]['birthday'].strftime('%Y-%m-%d')
-            diagnostic_general = objExamPatient[0]['diagnostic_general']
-            print("linea 597: GET diagnostic_general: " + diagnostic_general)
-            exam_reason = objExamPatient[0]['exam_reason']
-            results = objExamPatient[0]['results']
-            additional_procedures = objExamPatient[0]['additional_procedures']
+            try:
+                objExam = get_exam_for_actor(request.user, idExam)
+            except PatientExam.DoesNotExist as exc:
+                raise Http404 from exc
+            listSamplesExam = samples_for_exam(request.user, objExam)
+            birthday = objExam.patient.birthday.strftime('%Y-%m-%d')
+            diagnostic_general = objExam.diagnostic_general
+            exam_reason = objExam.exam_reason
+            results = objExam.results
+            additional_procedures = objExam.additional_procedures
             #Desconexion de Channel
             #usuario = request.user.username
             #channel_layer = get_channel_layer()
@@ -834,11 +604,11 @@ def examsSelect(request):
             #resAsync = async_to_sync(channel_layer.group_send)(room_group_name)
             #print("********resAsync********:"+ str(resAsync))
             context = { 'company':company_user,
-                        'identification':objPatient[0]['identification'],
+                        'identification':objExam.patient.identification,
                         'birthday':birthday,
-                        'full_name':objPatient[0]['full_name'],
+                        'full_name':objExam.patient.full_name,
                         #'typeExam':consultTypeExam(),
-                        'typeExam':consultTypeExamIdName(objExamPatient[0]['type_exam_id']),
+                        'typeExam':objExam.type_exam.name,
                         'idExam':idExam,
                         'listSamplesExam':listSamplesExam,
                         'diagnostic_general': diagnostic_general,
@@ -847,42 +617,37 @@ def examsSelect(request):
                         'additional_procedures': additional_procedures,
             }
             return render(request,'reports/examsSelect.html',context)
-    except Exception as e:
-        return render(request, 'reports/examsSelect.html', {'message' : e,'company':company_user})
+    except Http404:
+        raise
+    except Exception:
+        return render(request, 'reports/examsSelect.html', {'message': SAFE_ERROR_MESSAGE,'company':company_user})
 
 @login_required
-@csrf_exempt
 def saveExams(request,idExam):
-    print("saveExams - linea 256: ")
     company_user = Company.objects.filter(user_id=request.user.id).first()
     try:
         if request.method == 'POST':
-            print("saveExams - linea 260: ")
             return redirect("home")
         if request.method == 'GET':
-            print("saveExams - linea 263: ")
             return redirect("home")
-    except Exception as e:
-        return render(request, 'reports/examsSelect.html', {'message' : e,'company':company_user})
+    except Exception:
+        return render(request, 'reports/examsSelect.html', {'message': SAFE_ERROR_MESSAGE,'company':company_user})
 
 @login_required
-@csrf_exempt
 def guardar_select_diagnostic(request):
     try:
         company_user = Company.objects.filter(user_id=request.user.id).first()
-        print("Dentro de Guardar-diagnostico: linea 603")
         if request.method == 'POST':
             # Obtiene los datos del Paciente
             listSamplesExam = json.loads(request.POST.get('listSamplesExam'))
             
-            print("listSamplesExam: "+str(listSamplesExam))
             # Devuelve una respuesta de éxito
             return JsonResponse({'success': 'Datos guardados con éxito'}, status=200)
         else:
             # Si se recibe un método de solicitud diferente, envía una respuesta de error
             return JsonResponse({'error': 'Método no permitido'}, status=405)
-    except HttpResponseServerError as message:
-        print("error: "+ str(message))
+    except HttpResponseServerError:
+        return JsonResponse({'error': SAFE_ERROR_MESSAGE}, status=500)
 
 @login_required
 def download_pdf(request):
@@ -892,7 +657,6 @@ def download_pdf(request):
     pdf_path = os.path.join(settings.MEDIA_EXAM_USUARIOS_ROOT + request.user.username + '/' + identification + '_' + dateNowEcuador() , identification + '_EXAM_'+ str(dateNowEcuador()) +'.pdf')
     #print('pdf_path: ',pdf_path)
     filename = (identification +'_EXAM_'+ str(dateNowEcuador()))+'.pdf'
-    print("filename: "+filename)
     # Abrir el archivo y leer su contenido
     with open(pdf_path, 'rb') as pdf_file:
         pdf_content = pdf_file.read()
@@ -918,9 +682,12 @@ def record_diagnostic(request):
         #return JsonResponse({'success': True,'message':'Se guardo o actualizo el Diagnostico'})
     return JsonResponse({'success': True,'message':'Se guardo o actualizo el Diagnostico'})
 
+@login_required
 def abrir_pdf(request, exam_id):
-    print("exam_id: "+str(exam_id))
-    exam = PatientExam.objects.get(id=exam_id)
+    try:
+        exam = get_exam_for_actor(request.user, exam_id)
+    except PatientExam.DoesNotExist as exc:
+        raise Http404 from exc
     #pdf_url = exam.exam_url
     #exam = get_object_or_404(PatientExam, id=exam_id)
     file_path = str(settings.BASE_DIR) + exam.exam_url  # Obtener la ruta del archivo PDF desde el campo exam_url

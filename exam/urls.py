@@ -1,10 +1,7 @@
-from django.urls import path, include
+from django.urls import path
 from exam import views
-from user import views as userViews
 
 urlpatterns = [
-    path('', include('user.urls')),
-    path('home/', userViews.home, name='home'),
     path('reports/reportExam01/', views.ReportExam01.as_view(), name='reportExam01'),
     path('guardar-captura/', views.guardar_captura, name='guardar-captura'),
     #path('guardar-select-diagnostic/', views.guardar_select_diagnostic, name='guardar-select-diagnostic'),
@@ -18,7 +15,6 @@ urlpatterns = [
     path('type_exam/type_exam_edit/<int:type_exam_id>/', views.type_exam_edit, name='type_exam_edit'),
     path('reports/examsSelect/', views.examsSelect, name='examsSelect'),
     #path('reports/examsSelect/', views.saveExams, name='saveExams'),
-    path('reports/reportExam01/', views.saveExams, name='saveExams'),
     path('stream/streamExam/', views.streamExam, name='streamExam'),
     path('stream/listExams/', views.listExams, name='listExams'),
     path('stream/detailExams/<int:exam_id>/', views.detailExams, name='detailExams'),

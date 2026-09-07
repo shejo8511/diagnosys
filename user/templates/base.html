@@ -78,7 +78,10 @@
             </ul>
             <div class="navbar-nav ml-auto action-buttons mb-1">
                 <span class="navbar-text text-light mr-3">Usuario: {{ user.username }}</span>
-                <a class="btn btn-primary" href="{% url 'signout' %}" role="button">Cerrar sesión</a>
+                <form method="POST" action="{% url 'signout' %}" class="mb-0">
+                    {% csrf_token %}
+                    <button class="btn btn-primary" type="submit">Cerrar sesión</button>
+                </form>
             </div>
         </div>
         {% endif %}

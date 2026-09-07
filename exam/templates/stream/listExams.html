@@ -16,32 +16,38 @@
             </tr>
             </thead>
             <tbody>
-                {% for objeto in listExams %}
+                {% for objeto in page %}
                 <tr>
                     <td># {{ objeto.id }}</td>
                     <td>{{ objeto.date_exam }}</td>
                     <td>{{ objeto.patient.full_name }}</td>
                     <td>{{ objeto.patient.identification }}</td>
                     <td>
-                        <a href="{% url 'detailExams' exam_id=objeto.id %}" class="btn btn-primary">Ver</a>
+                        <a href="{% url 'detailExams' exam_id=objeto.id %}" class="btn btn-primary btn-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" style="margin-bottom: 2px;">
+                                <path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/>
+                                <path d="M0 8s3-5.5 8-5.5S16 8 16 8s-3 5.5-8 5.5S0 8 0 8zm8 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/>
+                            </svg>
+                            Ver
+                        </a>
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    <div class="row">
+    <div class="row mt-4">
         <div class="col">
             {% if page.has_previous %}
-                <a href="?page={{ page.previous_page_number }}">Anterior</a>
+                <a class="btn btn-primary" href="?page={{ page.previous_page_number }}">Anterior</a>
             {% endif %}
         </div>
-        <div class="col text-center">
+        <div class="col text-center align-self-center fw-bold">
             Página {{ page.number }} de {{ page.paginator.num_pages }}
         </div>
-        <div class="col text-right">
+        <div class="col text-right d-flex justify-content-end">
             {% if page.has_next %}
-                <a href="?page={{ page.next_page_number }}">Siguiente</a>
+                <a class="btn btn-primary" href="?page={{ page.next_page_number }}">Siguiente</a>
             {% endif %}
         </div>
     </div>

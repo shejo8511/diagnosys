@@ -13,7 +13,6 @@ urlpatterns =[
     
     path('membership/membership/', views.membership, name='membership'),
     path('membership/list_membership/', views.listMembership, name='list_membership'),
-    path('exams/list_exams/', views.listExams, name='list_exams'),
     path('location/country/country/', views.country, name='country'),
     path('location/country/list_country/', views.listCountry, name='list_country'),
     path('location/province/province/', views.province, name='province'),
@@ -26,4 +25,3 @@ urlpatterns =[
     path('user/<int:user_id>/change_password/', views.change_user_password, name='change_user_password'),
     path('listUsers/',views.listUsers,name='listUsers'),
 ]
-

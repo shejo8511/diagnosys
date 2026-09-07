@@ -11,6 +11,12 @@ from .models import Patient, PatientExam, ExamSample
 from exam.models import TypeExam
 from datetime import date, datetime
 from django.db.models import Q
+from django.http import JsonResponse
+from company.selectors import company_for_actor
+from exam.services.exams import get_or_create_patient_exam, local_exam_date
+from exam.services.samples import create_exam_sample
+from .selectors import find_patient_by_identification, patient_exams_for_actor
+from .services import calculate_age, get_or_create_patient
 
 # Consulta de Pacientes
 def consultPatient(id):
@@ -31,21 +37,16 @@ def consultCompany(id):
 def consultTypeExam(id):
     #TypeExam(objTypeExam) 
     objTypeExam = TypeExam.objects.get(id=id)
-    print("line 34 - patient/ -objTypeExam: " + str(objTypeExam))
     return objTypeExam
 
 # Consulta de Tipo Examen
 def consultTypeExamName(name):
-    print("line 39 patient/ consultTypeExamName: " + name)
     type_exam_id = TypeExam.objects.get(name=name)
-    print("line 41 - type_exam_id: "+str(type_exam_id.id))
     return type_exam_id.id
 
 # Consulta de Tipo Examen
 def consultTypeExamId(id):
-    print("line 46: id:" + str(id)) 
     objTypeExam = TypeExam.objects.get(id=id)
-    print("objTypeExam: " + str(objTypeExam))
     return objTypeExam
 
 # Consulta de Tipo Examen OBJETO
@@ -106,28 +107,16 @@ def dateTimeNowEcuador():
 
 # Calcual la Edad recibiendo la fecha cumpleaños
 def calatorAge(birthday_str):
-    birthday = datetime.strptime(birthday_str, "%Y-%m-%d").date()
-    hoy = date.today()
-    age = hoy.year - birthday.year - ((hoy.month, hoy.day) < (birthday.month, birthday.day))
-    return age
+    """Compatibility shim for the historical import used by tests/callers."""
+    return calculate_age(birthday_str)
 
 #Listado de Pacientes
 @login_required
 def listPatientExam(request):
-    company = Company.objects.filter(user_id=request.user.id).first()
+    company = company_for_actor(request.user)
     search_term = request.GET.get('search_term')
-    if company:
-        if search_term:
-            print("----search_term: "+str(search_term))
-            #listPatientExam = PatientExam.objects.filter(identification=search_term | full_name=search_term).order_by('-date_exam')
-            listPatientExam = PatientExam.objects.filter( 
-                Q(patient__identification__icontains=search_term) | 
-                Q(patient__full_name__icontains=search_term),
-                company_id__exact=company.id
-            ).order_by('-date_exam')
-        else:
-            #listPatient = Patient.objects.filter(company_id=company.id)
-            listPatientExam = PatientExam.objects.filter(company=company.id).order_by('-date_creation')
+    if company or request.user.is_superuser:
+        listPatientExam = patient_exams_for_actor(request.user, search_term)
         paginator = Paginator(listPatientExam, 10)  # Especifica el número de elementos por página
         page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
         page = paginator.get_page(page_number)  # Obtiene la página solicitada
@@ -135,58 +124,63 @@ def listPatientExam(request):
         return render(request,'list_patient.html',context)
 
 #Crear Paciente
-@transaction.atomic
 def createPatient(identification,full_name,company,birthday,user):
-    # Compara si existe el paciente
-    if not Patient.objects.filter(identification=identification,company=company).exists():
-        #Calculo de EDAD
-        age = calatorAge(birthday)
-        #Crear Paciente
-        objPatient = Patient.objects.create(full_name=full_name,identification=identification,company=consultCompany(company),birthday=birthday,
-                            age=age,create_by_id=user,update_by_id=user)
-        objPatient.save()
-        return objPatient.id
-    else:
-        # Consulta y devuelve el Paciente
-        objPatient = Patient.objects.filter(identification=identification,company=company).get()
-        return objPatient.id
+    """Compatibility shim around the Patient application service."""
+    actor = User.objects.get(pk=user)
+    return get_or_create_patient(
+        actor=actor,
+        company_id=company,
+        identification=identification,
+        full_name=full_name,
+        birthday=birthday,
+    ).pk
 
 #Crear Examen Paciente
-@transaction.atomic
 def createPatientExam(patient,type_exam,company,user):
-    # Busca y compara si el paciente ya se realizo un examen - busca por paciente,tipo examen,compania,dia y fecha hora
-    if not PatientExam.objects.filter(patient=patient,type_exam=type_exam,company=company,date_exam=dateNowEcuador()).exists():
-        #Crear Paciente Examen
-        objPatientExam = PatientExam.objects.create(patient=consultPatient(patient),company=consultCompany(company),
-                                                    type_exam=consultTypeExam(type_exam),date_exam=dateNowEcuador(),
-                                                    create_by_id=user,update_by_id=user)
-        objPatientExam.save()
-        return objPatientExam.id
-    else:
-        # si xiste devuelve el id
-        patientExamObjt = PatientExam.objects.filter(patient=patient,type_exam=type_exam,company=company,date_exam=dateNowEcuador()).get()
-        return patientExamObjt.id
+    """Compatibility shim around the Exam application service."""
+    actor = User.objects.get(pk=user)
+    return get_or_create_patient_exam(
+        actor=actor,
+        patient_id=patient,
+        type_exam_id=type_exam,
+        company_id=company,
+    ).pk
 
-@transaction.atomic
 def savePatientImg(name,patient,typeExam,patientExam,company,url_folder_sample,sample_url,user):
-    #Crear Examen Muestra
+    """Compatibility shim around the coherent ExamSample service."""
     try:
-        print("name: "+str(name)+" | patient: "+str(patient)+" | typeExam: "+str(typeExam) + " | patientExam: "+str(patientExam)+ " | company: "+ str(company) + " | url_folder_sample: " + str(url_folder_sample) + " | sample_url: "+ str(sample_url)+ " | user: " + str(user))
-        print("consultPatient(patient): "+ str(consultPatient(patient)))
-        #print("consultTypeExam(typeExam): "+ str(consultTypeExam(typeExam)))
-        typeExamId = consultTypeExamId(typeExam)
-        print("line 169 - typeExamId: "+str(typeExamId))
-        #print("line 170 - consultTypeExam(typeExamId): "+ consultTypeExam(typeExamId))
-        objExamSample = ExamSample.objects.create(name=name,patient=consultPatient(patient),
-                                                type_exam=consultTypeExamId(typeExam),patientexam=consultPatientExam(patientExam),
-                                                company=consultCompany(company),url_folder_sample=url_folder_sample,
-                                                sample_url=sample_url,save_date=dateNowEcuador(),
-                                                create_by_id=user,update_by_id=user)
-            
-        objExamSample.save()
-        print("line 187 - patient/ objExamSample.id: "+str(objExamSample.id))
-        return objExamSample.id
-    except Exception as e:
-        print("linea 190 patient/ - e: "+str(e))
-        return e
-        
+        actor = User.objects.get(pk=user)
+        return create_exam_sample(
+            actor=actor,
+            exam_id=patientExam,
+            name=name,
+            url_folder_sample=url_folder_sample,
+            sample_url=sample_url,
+            save_date=local_exam_date(),
+            expected_patient_id=patient,
+            expected_type_exam_id=typeExam,
+            expected_company_id=company,
+        ).pk
+    except Exception:
+        return None
+
+@login_required
+def search_patient_ajax(request):
+    # Obtenemos la identificación que envía el JavaScript
+    identification = request.GET.get('identification', None)
+
+    if identification:
+        # Buscamos el paciente por identificación y compañía
+        patient = find_patient_by_identification(request.user, identification)
+
+        if patient:
+            # Si existe, devolvemos los datos empaquetados en JSON
+            return JsonResponse({
+                'success': True,
+                'full_name': patient.full_name,
+                # Formateamos la fecha a YYYY-MM-DD para que el input type="date" lo entienda
+                'birthday': patient.birthday.strftime('%Y-%m-%d') if patient.birthday else ''
+            })
+
+    # Si no hay identificación, no hay compañía, o no existe el paciente
+    return JsonResponse({'success': False})

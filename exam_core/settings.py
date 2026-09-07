@@ -13,20 +13,32 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _required_env(name):
+    value = os.environ.get(name)
+    if not value:
+        raise ImproperlyConfigured(
+            f"Required environment variable {name} is not configured."
+        )
+    return value
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = '***REMOVED_HISTORICAL_DJANGO_SECRET***'
+SECRET_KEY = _required_env("DJANGO_SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
+#DEBUG = False
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['localhost','www.diagnosys.app','diagnosys.app']
 
 # Param Login
 LOGIN_URL = 'user/signin/'
@@ -42,16 +54,18 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.template.defaultfilters',
-    'channels',
+    #'channels',
     #'daphne',
     'rest_framework',
     'user',
     'company',
     'patient',
     'exam',
+    'security_audit',
 ]
 
 MIDDLEWARE = [
+    'security_audit.middleware.RequestIdMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -94,8 +108,12 @@ CHANNEL_LAYERS = {
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': _required_env('DB_NAME'),
+        'USER': _required_env('DB_USER'),
+        'PASSWORD': _required_env('DB_PASSWORD'),
+        'HOST': _required_env('DB_HOST'),
+        'PORT': _required_env('DB_PORT'),
     }
 }
 
@@ -122,9 +140,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/4.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Etc/GMT-5'
 
 USE_I18N = True
 
@@ -154,3 +172,45 @@ MEDIA_EXAM_USUARIOS_ROOT = os.path.join(BASE_DIR, 'media/exams/usuarios/')
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# API v1 is a same-origin JSON adapter over the existing service/selector
+# layer. Browser sessions remain CSRF-protected; no Basic/token/JWT fallback is
+# enabled implicitly.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework.authentication.SessionAuthentication',
+    ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    'DEFAULT_RENDERER_CLASSES': (
+        'rest_framework.renderers.JSONRenderer',
+    ),
+    'DEFAULT_PARSER_CLASSES': (
+        'rest_framework.parsers.JSONParser',
+    ),
+    'EXCEPTION_HANDLER': 'diagnosys_api.exceptions.api_exception_handler',
+    'DEFAULT_PAGINATION_CLASS': 'diagnosys_api.pagination.BoundedPageNumberPagination',
+    'PAGE_SIZE': 20,
+    'DEFAULT_VERSIONING_CLASS': 'rest_framework.versioning.URLPathVersioning',
+    'ALLOWED_VERSIONS': ('v1',),
+    'DEFAULT_VERSION': 'v1',
+    'VERSION_PARAM': 'version',
+}
+
+# Cross-worker security controls use PostgreSQL. Production overrides the hash
+# key with a separately required secret; the shared fallback supports local
+# development only and is replaced explicitly by isolated test settings.
+RATE_LIMIT_HASH_KEY = os.environ.get('RATE_LIMIT_HASH_KEY', SECRET_KEY)
+RATE_LIMIT_POLICIES = {
+    'AUTH_LOGIN': {'limit': 10, 'window_seconds': 300},
+    'PASSWORD_CHANGE': {'limit': 5, 'window_seconds': 900},
+    'PATIENT_CREATE': {'limit': 30, 'window_seconds': 60},
+    'EXAM_CREATE': {'limit': 20, 'window_seconds': 60},
+    'CAPTURE': {'limit': 120, 'window_seconds': 60},
+    'REPORT_GENERATION': {'limit': 10, 'window_seconds': 300},
+}
+
+# Forwarded client/scheme headers remain untrusted unless production settings
+# explicitly enable the documented private-backend reverse-proxy topology.
+TRUST_PROXY_HEADERS = False

@@ -17,15 +17,16 @@
                 {% csrf_token %}
                 <div class="row">
                     <div class="col-md-6 mb-3">                
-                        <input name="identification" type="text" class="form-control" placeholder="Identificacion" required>
+                        <input id="identification" name="identification" type="text" class="form-control" placeholder="Identificacion" required>
                     </div>
+
                     <div class="col-md-6 mb-3">
-                        <input name="birthday" type="date" class="form-control" placeholder="Fecha Nacimento" required>
+                        <input id="birthday" name="birthday" type="date" class="form-control" placeholder="Fecha Nacimento" required>
                     </div>
                 </div>
                 <div class="row">
                     <div class="col-md-12 mb-3">
-                        <input name="full_name" type="text" class="form-control" placeholder="Nombre Completo" required>
+                        <input id="full_name" name="full_name" type="text" class="form-control" placeholder="Nombre Completo" required>
                     </div>
                 </div>
                 <div class="row">
@@ -45,5 +46,55 @@
         </div>
     </div>
 </div>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
 
+        // --- LÓGICA DE VALIDACIÓN DE FECHA MÁXIMA ---
+        const dateInput = document.getElementById('birthday');
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        const maxDate = `${year}-${month}-${day}`;
+        dateInput.setAttribute('max', maxDate);
+
+
+        // --- NUEVA LÓGICA DE AUTOCOMPLETADO (AJAX) ---
+        const identificationInput = document.getElementById('identification');
+        const fullNameInput = document.getElementById('full_name');
+
+        // Escuchamos el evento 'blur' (cuando el usuario sale del campo de identificación)
+        identificationInput.addEventListener('blur', function() {
+            const idValue = this.value.trim();
+
+            if (idValue.length > 0) {
+                // Hacemos la petición a la URL que creamos en Django
+                fetch(`{% url 'search_patient_ajax' %}?identification=${idValue}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Si el paciente existe, llenamos los campos automáticamente
+                            fullNameInput.value = data.full_name;
+                            dateInput.value = data.birthday;
+
+                            // Opcional: Un pequeño efecto visual para mostrar que se autocompletó
+                            fullNameInput.style.backgroundColor = '#e8f0fe';
+                            dateInput.style.backgroundColor = '#e8f0fe';
+                            setTimeout(() => {
+                                fullNameInput.style.backgroundColor = '';
+                                dateInput.style.backgroundColor = '';
+                            }, 800);
+                        } else {
+                            // Si el paciente no existe (es nuevo), dejamos los campos limpios
+                            // por si había escrito algo antes y cambió de opinión
+                            fullNameInput.value = '';
+                            dateInput.value = '';
+                        }
+                    })
+                    .catch(error => console.error('Error al buscar paciente:', error));
+            }
+        });
+
+    });
+</script>
 {% endblock %}

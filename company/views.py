@@ -1,21 +1,38 @@
 import json
 from django.contrib import messages
-from django.http import JsonResponse
+from django.contrib.auth import get_user_model
+from django.http import Http404, JsonResponse
 from django.conf import settings
-from django.contrib.auth.models import User
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator, Page
 from .models import Company, Membership, Country, Province, City
 from .forms import CompanyForm, MembershipForm, CountryForm, ProvinceForm, CityForm
 from user.forms import CustomUserChangeForm,CustomUserEditForm,PasswordChangeForm
-from django.db.models import Q
+from .selectors import (
+    company_for_actor,
+    company_location_options,
+    get_company_for_actor,
+    get_manageable_user,
+    manageable_companies,
+)
+from .services import (
+    COMPANY_EDIT_FIELDS,
+    USER_EDIT_FIELDS,
+    change_managed_user_password,
+    update_company_account,
+)
+from security_audit.catalog import RateScope
+from security_audit.rate_limits import (
+    consume_request_limit,
+    legacy_rate_limited_response,
+)
+
+SAFE_ERROR_MESSAGE = 'Ocurrió un error al procesar la solicitud.'
 
 # Create your views here.
 @login_required
-@csrf_exempt
 def membership(request):
     try:
         company_user = Company.objects.filter(user_id=request.user.id).first()
@@ -24,7 +41,7 @@ def membership(request):
             membership_form = MembershipForm(request.POST)
             if membership_form.is_valid():
                 membership_form.save()
-                return redirect(request, 'membership/list_membership.html',{'company': company_user})
+                return redirect('company:list_membership')
             else:
                 if membership_form.errors:
                     message_errMemb = membership_form.errors.as_text()
@@ -32,11 +49,9 @@ def membership(request):
         else:
             #GET
             membership_form = MembershipForm()
-            print('GET - line30')
             return render(request,'membership/membership.html',{'company': company_user,'membership_form':membership_form})
-    except Exception as e:
-        print('Exeption: ' + str(e))
-        return render(request, 'membership/membership.html', {'message' : e,'membership_form': membership_form,'company':company_user})
+    except Exception:
+        return render(request, 'membership/membership.html', {'message': SAFE_ERROR_MESSAGE,'membership_form': membership_form,'company':company_user})
 
 @login_required
 def listMembership(request):
@@ -54,7 +69,6 @@ def listMembership(request):
         return render(request,'membership/list_membership.html', context)
 
 @login_required
-@csrf_exempt
 def country(request):
     try:
         company_user = Company.objects.filter(user_id=request.user.id).first()
@@ -71,21 +85,17 @@ def country(request):
             country_form = CountryForm()
             return render(request,'location/country/country.html',{'company': company_user,'country_form':country_form})
             
-    except Exception as e:
-        return render(request, 'location/country/country.html', {'message' : e,'country_form': country_form,'company':company_user})
+    except Exception:
+        return render(request, 'location/country/country.html', {'message': SAFE_ERROR_MESSAGE,'country_form': country_form,'company':company_user})
         
 @login_required
 def listCountry(request):
     company = Company.objects.filter(user_id=request.user.id).first()
     if company:
         list_country = Country.objects.filter(enabled=1).order_by('name')
-        print("list_country: "+str(list_country))
         paginator = Paginator(list_country, 5)  # Especifica el número de elementos por página
         page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
         page = paginator.get_page(page_number)  # Obtiene la página solicitada
-        print("paginator: "+str(paginator))
-        print("page_number: "+str(page_number))
-        print("page: "+str(page))
         context = {
             #'list_country':list_country,
             'page_objects': page.object_list,
@@ -95,7 +105,6 @@ def listCountry(request):
         return render(request,'location/country/list_country.html', context)
 
 @login_required
-@csrf_exempt
 def province(request):
     try:
         company_user = Company.objects.filter(user_id=request.user.id).first()
@@ -115,8 +124,8 @@ def province(request):
             province_form = ProvinceForm()
             return render(request,'location/province/province.html',{'company': company_user,'province_form':province_form,'country_list': country_list,})
             
-    except Exception as e:
-        return render(request, 'location/province/province.html', {'message' : e,'province_form': province_form,'company':company_user,'country_list': country_list,})
+    except Exception:
+        return render(request, 'location/province/province.html', {'message': SAFE_ERROR_MESSAGE,'province_form': province_form,'company':company_user,'country_list': country_list,})
 
 @login_required
 def listProvince(request):
@@ -150,7 +159,6 @@ def ajax_citys(request, province_id):
     return JsonResponse(list(cities.values('id', 'name')), safe=False)
 
 @login_required
-@csrf_exempt
 def city(request):
     try:
         company_user = Company.objects.filter(user_id=request.user.id).first()
@@ -172,8 +180,8 @@ def city(request):
             city_form = ProvinceForm()
             return render(request,'location/city/city.html',{'company': company_user,'city_form':city_form,'country_list': country_list,})
             
-    except Exception as e:
-        return render(request, 'location/city/city.html', {'message' : e,'city_form': city_form,'company':company_user,'country_list': country_list,})
+    except Exception:
+        return render(request, 'location/city/city.html', {'message': SAFE_ERROR_MESSAGE,'city_form': city_form,'company':company_user,'country_list': country_list,})
 
 @login_required
 def listCity(request):
@@ -190,41 +198,30 @@ def listCity(request):
             }
         return render(request,'location/city/list_city.html', context)
 
-def listExams(request):
-    pass
-
 #Listado de Usuarios
 @login_required
-@csrf_exempt
 def listUsers(request):
-    company = Company.objects.filter(user_id=request.user.id).first()
-    if not request.user.is_staff:
-        context = {'message': "No tienes permisos para acceder a esta página."}
-        return redirect('home')
-        #return render(request,'home',context)
-    else:
-        search_term = request.GET.get('search_term')
-        if company:
-            if search_term:
-                print("----search_term: "+str(search_term))
-                #listPatientExam = PatientExam.objects.filter(identification=search_term | full_name=search_term).order_by('-date_exam')
-                listUsuarios = Company.objects.filter( 
-                    Q(company_name__icontains=search_term) | 
-                    Q(identification__icontains=search_term), 
-                    enabled=1).order_by('-date_updated')
-            else:
-                #listPatient = Patient.objects.filter(company_id=company.id)
-                listUsuarios = Company.objects.filter(enabled=1).order_by('-date_updated')
-            paginator = Paginator(listUsuarios, 10)  # Especifica el número de elementos por página
-            page_number = request.GET.get('page')  # Obtiene el número de página actual de los parámetros de la URL
-            page = paginator.get_page(page_number)  # Obtiene la página solicitada
-            context = {'listUsuarios':listUsuarios,'company':company,'page':page}
-            return render(request,'listUsers.html',context)
+    if not request.user.is_superuser:
+        raise Http404
+
+    company = company_for_actor(request.user)
+    search_term = request.GET.get('search_term')
+    listUsuarios = manageable_companies(request.user, search_term)
+    paginator = Paginator(listUsuarios, 10)
+    page = paginator.get_page(request.GET.get('page'))
+    context = {
+        'listUsuarios': listUsuarios,
+        'company': company,
+        'page': page,
+    }
+    return render(request, 'listUsers.html', context)
 
 @login_required
 def company_edit(request, company_id):
-    # Usamos get_object_or_404 para más seguridad y limpieza
-    company = get_object_or_404(Company, id=company_id)
+    try:
+        company = get_company_for_actor(request.user, company_id)
+    except Company.DoesNotExist as exc:
+        raise Http404 from exc
     user = company.user
 
     if request.method == 'POST':
@@ -234,8 +231,18 @@ def company_edit(request, company_id):
         user_form = CustomUserEditForm(request.POST, instance=user)
 
         if company_form.is_valid() and user_form.is_valid():
-            company_form.save()
-            user_form.save()
+            update_company_account(
+                actor=request.user,
+                company_id=company.pk,
+                company_data={
+                    field: company_form.cleaned_data[field]
+                    for field in COMPANY_EDIT_FIELDS
+                },
+                user_data={
+                    field: user_form.cleaned_data[field]
+                    for field in USER_EDIT_FIELDS
+                },
+            )
             return redirect('company:listUsers') # O a donde quieras ir después de editar
     else:
         # Al cargar la página (GET), inicializamos los formularios con los datos existentes
@@ -245,8 +252,7 @@ def company_edit(request, company_id):
     # --- LÓGICA CLAVE PARA POBLAR LOS SELECTS ---
     # Obtenemos las listas de opciones para los menús desplegables.
     # Estas listas se basan en los datos que la compañía ya tiene guardados.
-    provinces_list = Province.objects.filter(country=company.country, enabled=1)
-    cities_list = City.objects.filter(province=company.province, enabled=1)
+    location_options = company_location_options(company)
 
     # 3. Preparamos el contexto completo para el template
     context = {
@@ -255,9 +261,9 @@ def company_edit(request, company_id):
         'user_form': user_form,
         
         # Estas son las listas completas de opciones para los menús
-        'country_list': Country.objects.filter(enabled=1),
-        'provinces_for_country': provinces_list,
-        'cities_for_province': cities_list,
+        'country_list': location_options['countries'],
+        'provinces_for_country': location_options['provinces'],
+        'cities_for_province': location_options['cities'],
     }
     
     return render(request, 'company_edit.html', context)
@@ -265,8 +271,15 @@ def company_edit(request, company_id):
 @login_required
 @require_POST # Esta vista solo debe aceptar peticiones POST
 def change_user_password(request, user_id):
-    # Obtenemos el usuario que se va a modificar
-    user_to_change = get_object_or_404(User, id=user_id)
+    rate_decision = consume_request_limit(
+        request, RateScope.PASSWORD_CHANGE, f"target:{user_id}"
+    )
+    if not rate_decision.allowed:
+        return legacy_rate_limited_response(rate_decision)
+    try:
+        user_to_change = get_manageable_user(request.user, user_id)
+    except get_user_model().DoesNotExist as exc:
+        raise Http404 from exc
     
     # Creamos una instancia del formulario con los datos enviados (request.POST)
     form = PasswordChangeForm(request.POST)
@@ -275,8 +288,11 @@ def change_user_password(request, user_id):
     if form.is_valid():
         new_password = form.cleaned_data['password']
         # Usamos set_password() para guardar la contraseña de forma segura (encriptada)
-        user_to_change.set_password(new_password)
-        user_to_change.save()
+        user_to_change = change_managed_user_password(
+            actor=request.user,
+            target_user_id=user_to_change.pk,
+            new_password=new_password,
+        )
         
         # Añadimos un mensaje de éxito para mostrarlo en la siguiente página
         messages.success(request, f'La contraseña del usuario {user_to_change.username} ha sido cambiada exitosamente.')

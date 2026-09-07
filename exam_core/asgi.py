@@ -12,12 +12,18 @@ from django.core.asgi import get_asgi_application
 # Channels para Socket Video
 from channels.routing import ProtocolTypeRouter, URLRouter
 from channels.auth import AuthMiddlewareStack
-import exam.routing
+from channels.security.websocket import AllowedHostsOriginValidator
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'exam_core.settings')
 
-application = get_asgi_application()
+# Initialize Django before routing imports consumers and their model scopes.
+# A standalone Daphne process has not already loaded WSGI or pytest's registry.
+django_asgi_application = get_asgi_application()
+import exam.routing  # noqa: E402
+
 application = ProtocolTypeRouter({
-    "http":get_asgi_application(),
-    "websocket": AuthMiddlewareStack(URLRouter(exam.routing.websocket_urlpatterns)),
+    "http": django_asgi_application,
+    "websocket": AllowedHostsOriginValidator(
+        AuthMiddlewareStack(URLRouter(exam.routing.websocket_urlpatterns))
+    ),
 })
