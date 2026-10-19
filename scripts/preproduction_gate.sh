@@ -130,8 +130,8 @@ env \
   scripts/security_gate.sh
 
 "$python_bin" -m pip check
-site_packages="$($python_bin -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
-"$pip_audit_bin" --path "$site_packages" --progress-spinner=off
+env "${test_environment[@]}" "$python_bin" scripts/dependency_security_gate.py \
+  --audit-bin "$pip_audit_bin"
 
 (
   cd frontend
@@ -173,6 +173,7 @@ check_hash tests/rate_limit/test_clock_boundaries.py 8fac56728d69c3e7de8185782e7
 check_hash tests/rate_limit/test_endpoint_limits.py be15783c22cdd85e4b379380e6e5aa8ae5a12c7a311a2e7520844f6790b6bff0
 check_hash tests/rate_limit/test_rate_limit.py 4a5bbe8c6190ca61d86c88a30ef9b773f35866f0a950a93de472897741f116c4
 
-echo "PREPRODUCTION_AUTOMATED_GATE=PASS"
+echo "PREPRODUCTION_AUTOMATED_GATE=PASS_WITH_EXACT_TIME_BOUND_EXCEPTION"
+echo "PRODUCTION_ALLOWED=NO"
 echo "MANUAL_PRODUCTION_ACTIONS=PENDING"
 echo "MANUAL_PRODUCTION_ACTION_REQUIRED=external-secret-rotation,real-tls-certificate,real-domain-values,private-network-proof,backup-restore-drill,git-history-remediation,hsts-preload-decision,audit-retention-decision,capture-product-size-policy,authenticated-smoke-and-owner-signoff"

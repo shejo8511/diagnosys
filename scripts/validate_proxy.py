@@ -18,7 +18,7 @@ from production_smoke import SmokeFailure, require, run_checks
 from render_nginx import ROOT, render
 
 
-IMAGE = 'nginx@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c'
+NGINX_IMAGE_REFERENCE = 'docker.io/library/nginx@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c'
 HOST = 'app.example.invalid'
 REQUEST_ID = '11111111-2222-4333-8444-555555555555'
 LIMIT = 2621440
@@ -30,6 +30,30 @@ def docker(*arguments):
     if result.returncode:
         raise SmokeFailure('LOCAL_DOCKER_OR_NGINX_COMMAND_FAILED')
     return result.stdout.strip()
+
+
+def verify_nginx_image():
+    try:
+        images = json.loads(docker('image', 'inspect', NGINX_IMAGE_REFERENCE))
+    except ValueError:
+        raise SmokeFailure('LOCAL_NGINX_IMAGE_METADATA_INVALID') from None
+    require(isinstance(images, list) and len(images) == 1
+            and isinstance(images[0], dict), 'LOCAL_NGINX_IMAGE_METADATA_INVALID')
+    metadata = images[0]
+    digests = metadata.get('RepoDigests')
+    require(isinstance(digests, list) and all(isinstance(value, str) for value in digests),
+            'LOCAL_NGINX_REPODIGEST_MISSING')
+    # Docker may display the same Docker Hub RepoDigest in familiar form.
+    # Only metadata is normalized; every executable command stays canonical.
+    familiar = NGINX_IMAGE_REFERENCE.removeprefix('docker.io/library/')
+    canonical_digests = [NGINX_IMAGE_REFERENCE if value == familiar else value for value in digests]
+    require(NGINX_IMAGE_REFERENCE in canonical_digests, 'LOCAL_NGINX_REPODIGEST_MISMATCH')
+    image_id = metadata.get('Id')
+    require(isinstance(image_id, str) and bool(re.fullmatch(r'sha256:[a-f0-9]{64}', image_id)),
+            'LOCAL_NGINX_IMAGE_ID_INVALID')
+    require(metadata.get('Os') == 'linux' and metadata.get('Architecture') == 'amd64',
+            'LOCAL_NGINX_IMAGE_PLATFORM_MISMATCH')
+    print('LOCAL_NGINX_IMAGE_IDENTITY=PASS (linux/amd64; approved RepoDigest verified)')
 
 
 def exchange(port, route, method='GET', body=None, extra=None):
@@ -94,7 +118,7 @@ server {
 
 def main():
     require((ROOT / 'frontend/dist/index.html').is_file(), 'BUILD_REQUIRED')
-    docker('image', 'inspect', IMAGE)
+    verify_nginx_image()
     container = None
     with tempfile.TemporaryDirectory(prefix='diagnosys-phase11-proxy-') as temporary:
         work = Path(temporary)
@@ -110,10 +134,10 @@ def main():
                   '--mount', f'type=bind,source={static},target=/srv/diagnosys/static,readonly']
         shared = ['--pull=never', '--read-only', '--tmpfs', '/tmp', '--tmpfs', '/var/cache/nginx',
                   *mounts, '--entrypoint', 'nginx']
-        docker('run', '--rm', *shared, IMAGE, '-t')
+        docker('run', '--rm', *shared, NGINX_IMAGE_REFERENCE, '-t')
         try:
             container = docker('run', '--detach', '--rm', '-p', '127.0.0.1::8080',
-                               '-p', '127.0.0.1::8081', *shared, IMAGE, '-g', 'daemon off;')
+                               '-p', '127.0.0.1::8081', *shared, NGINX_IMAGE_REFERENCE, '-g', 'daemon off;')
             require(bool(re.fullmatch('[a-f0-9]{64}', container)), 'OWNED_CONTAINER_ID')
             for attempt in range(30):
                 published = json.loads(docker('inspect', '--format', '{{json .NetworkSettings.Ports}}', container))

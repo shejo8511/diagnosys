@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "exceptions": [
+    {
+      "advisory": "GHSA-8pqf-f4m5-798g",
+      "aliases": ["CVE-2026-106454"],
+      "package": "Twisted",
+      "allowed_version": "26.4.0",
+      "component": "twisted.mail.imap4",
+      "reason": "IMAP code path not reachable in DiagnoSys runtime",
+      "reachability_test": "tests/security_hardening/test_twisted_imap_reachability.py",
+      "approved_on": "2026-10-18",
+      "expires_on": "2026-11-18",
+      "production_allowed": false,
+      "git_publication_allowed": true,
+      "owner_decision": "TIME_BOUND_NONREACHABLE_EXCEPTION",
+      "reviewed_upstream": {
+        "affected_range": "<= 26.4.0",
+        "severity": "medium",
+        "cvss_score": 4.3,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:L",
+        "description_sha256": "4801a8a107258dc315bb2146c338e07190f7d5ed7185a09ff6fa15c4f812a164"
+      }
+    }
+  ]
+}
