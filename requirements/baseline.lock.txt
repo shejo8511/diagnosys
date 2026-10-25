@@ -54,7 +54,7 @@ pyhanko-certvalidator==0.26.3
 PyJWT==2.10.1
 pyOpenSSL==23.3.0
 pyparsing==3.2.3
-pypdf==4.0.0
+pypdf==6.21.2
 pypng==0.20220715.0
 python-bidi==0.4.2
 python-dateutil==2.9.0.post0
