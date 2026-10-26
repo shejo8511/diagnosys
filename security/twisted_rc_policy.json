@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "package": "Twisted",
+  "allowed_version": "26.10.0rc1",
+  "wheel_sha256": "9a8689a7ab8180b16917aa585cc4d8dafcef620162b17b8aab3719b485b321e8",
+  "approved_on": "2026-10-24",
+  "review_date": "2026-11-07",
+  "hard_review_deadline": "2026-11-18",
+  "stable_replacement_grace_days": 0,
+  "production_allowed": false,
+  "allowed_scopes": [
+    "LOCAL_DEVELOPMENT",
+    "TEST_ENVIRONMENTS",
+    "SECURITY_VALIDATION",
+    "LOCKFILE_CANDIDATE",
+    "COMMIT_CANDIDATE"
+  ],
+  "owner_decision": "EXACT_TIME_BOUND_OFFICIAL_TWISTED_RC",
+  "review_checkpoint": {
+    "status": "PENDING",
+    "reviewed_on": null,
+    "owner_authorization": null
+  }
+}

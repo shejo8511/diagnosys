@@ -1,6 +1,7 @@
 """Patient API adapters over authorized selectors and the creation service."""
 
 from django.db.models import Q
+from django.core.exceptions import ValidationError as DomainValidationError
 from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -16,11 +17,17 @@ from patient.selectors import (
     get_patient_for_actor,
     patients_for_actor,
 )
-from patient.services import get_or_create_patient
+from patient.services import get_or_create_patient, update_patient
+from patient.concurrency import (
+    patient_etag, InvalidPatientRevision, MissingPatientRevision,
+    StalePatientRevision, PatientIdentificationConflict,
+)
 from security_audit.catalog import RateScope
 from security_audit.rate_limits import enforce_api_rate_limit
 
-from .serializers import PatientCreateSerializer, PatientSerializer
+from .serializers import PatientCreateSerializer, PatientSerializer, PatientUpdateSerializer
+from .exceptions import IdentificationConflict, PreconditionFailed, PreconditionRequired
+from .rate_limits import enforce_patient_update_limit
 
 
 PATIENT_ORDERING = {
@@ -81,4 +88,29 @@ class PatientDetailView(APIView):
             patient = get_patient_for_actor(request.user, patient_id)
         except Patient.DoesNotExist:
             raise Http404 from None
-        return Response(PatientSerializer(patient).data)
+        return Response(PatientSerializer(patient).data, headers={'ETag': patient_etag(patient)})
+
+    def patch(self, request, patient_id):
+        try:
+            authorized = get_patient_for_actor(request.user, patient_id)
+            enforce_patient_update_limit(request, authorized_patient=authorized)
+            serializer = PatientUpdateSerializer(data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            patient = update_patient(
+                actor=request.user, patient_id=patient_id,
+                expected_etag=request.headers.get('If-Match'),
+                values=serializer.validated_data,
+            )
+        except Patient.DoesNotExist:
+            raise Http404 from None
+        except MissingPatientRevision:
+            raise PreconditionRequired from None
+        except InvalidPatientRevision:
+            raise ValidationError({'If-Match': ['Expected one strong Patient ETag.']}) from None
+        except StalePatientRevision:
+            raise PreconditionFailed from None
+        except PatientIdentificationConflict:
+            raise IdentificationConflict from None
+        except DomainValidationError as exc:
+            raise ValidationError(getattr(exc, 'message_dict', exc.messages)) from None
+        return Response(PatientSerializer(patient).data, headers={'ETag': patient_etag(patient)})

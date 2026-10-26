@@ -33,6 +33,24 @@ def _validated_metadata(event_type, metadata):
     allowed = AUDIT_METADATA_ALLOWLIST.get(event_type, frozenset())
     if not set(values).issubset(allowed):
         raise ValueError("Audit metadata contains a non-allowlisted key.")
+    if event_type == AuditEventType.PATIENT_UPDATED:
+        fields = values.get("changed_fields")
+        previous = values.get("previous_lock_version")
+        current = values.get("new_lock_version")
+        if (
+            set(values) != allowed
+            or not isinstance(fields, list)
+            or not fields
+            or any(not isinstance(name, str) for name in fields)
+            or not set(fields).issubset({"identification", "full_name", "birthday", "age"})
+            or fields != sorted(set(fields))
+            or type(previous) is not int
+            or type(current) is not int
+            or previous < 0
+            or current != previous + 1
+        ):
+            raise ValueError("Invalid Patient update audit metadata.")
+        return values
     for value in values.values():
         if not isinstance(value, (str, int, bool, type(None))):
             raise ValueError("Audit metadata values must be scalar.")

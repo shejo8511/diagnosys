@@ -16,6 +16,7 @@ class Patient(models.Model):
     update_by = models.ForeignKey(to=settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='pat_update_by', null=True)
     date_updated = models.DateTimeField(auto_now=True,null=True)
     enabled = models.BooleanField(default=True)
+    lock_version = models.PositiveBigIntegerField(default=0, editable=False)
 
     class Meta:
         verbose_name = 'Paciente'

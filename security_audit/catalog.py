@@ -8,6 +8,7 @@ class AuditEventType(models.TextChoices):
     PASSWORD_CHANGED = "PASSWORD_CHANGED"
     PATIENT_CREATED = "PATIENT_CREATED"
     PATIENT_REUSED = "PATIENT_REUSED"
+    PATIENT_UPDATED = "patient.updated", "Patient Updated"
     EXAM_CREATED = "EXAM_CREATED"
     EXAM_REUSED = "EXAM_REUSED"
     SAMPLE_CREATED = "SAMPLE_CREATED"
@@ -45,6 +46,7 @@ class RateScope(models.TextChoices):
     AUTH_LOGIN = "AUTH_LOGIN"
     PASSWORD_CHANGE = "PASSWORD_CHANGE"
     PATIENT_CREATE = "PATIENT_CREATE"
+    PATIENT_UPDATE = "patient_update", "Patient Update"
     EXAM_CREATE = "EXAM_CREATE"
     CAPTURE = "CAPTURE"
     REPORT_GENERATION = "REPORT_GENERATION"
@@ -52,4 +54,7 @@ class RateScope(models.TextChoices):
 
 AUDIT_METADATA_ALLOWLIST = {
     AuditEventType.RATE_LIMIT_BLOCKED: frozenset({"scope"}),
+    AuditEventType.PATIENT_UPDATED: frozenset({
+        "changed_fields", "previous_lock_version", "new_lock_version",
+    }),
 }

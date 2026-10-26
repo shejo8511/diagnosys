@@ -6,6 +6,7 @@ cd "$project_root"
 
 python_bin="${PYTHON_BIN:-.venv-phase5-verify/bin/python}"
 pip_audit_bin="${PIP_AUDIT_BIN:-.venv-phase5-audit/bin/pip-audit}"
+attestation_bin="${PYPI_ATTESTATIONS_BIN:-.venv-phase13a-attestations/bin/pypi-attestations}"
 fresh_database="test_diagnosys_phase9_fresh"
 fresh_database_created=0
 
@@ -32,7 +33,7 @@ if [[ "$TEST_DB_HOST" != "localhost" || "$TEST_DB_PORT" != "5434" ]]; then
   echo "Preproduction gate requires the isolated local PostgreSQL cluster." >&2
   exit 2
 fi
-for executable in "$python_bin" "$pip_audit_bin" psql createdb dropdb npm docker; do
+for executable in "$python_bin" "$pip_audit_bin" "$attestation_bin" psql createdb dropdb npm docker; do
   if ! command -v "$executable" >/dev/null 2>&1; then
     echo "Preproduction gate cannot find executable: $executable" >&2
     exit 2
@@ -131,7 +132,7 @@ env \
 
 "$python_bin" -m pip check
 env "${test_environment[@]}" "$python_bin" scripts/dependency_security_gate.py \
-  --audit-bin "$pip_audit_bin"
+  --audit-bin "$pip_audit_bin" --attestation-bin "$attestation_bin"
 
 (
   cd frontend
@@ -173,7 +174,7 @@ check_hash tests/rate_limit/test_clock_boundaries.py 8fac56728d69c3e7de8185782e7
 check_hash tests/rate_limit/test_endpoint_limits.py be15783c22cdd85e4b379380e6e5aa8ae5a12c7a311a2e7520844f6790b6bff0
 check_hash tests/rate_limit/test_rate_limit.py 4a5bbe8c6190ca61d86c88a30ef9b773f35866f0a950a93de472897741f116c4
 
-echo "PREPRODUCTION_AUTOMATED_GATE=PASS_WITH_EXACT_TIME_BOUND_EXCEPTION"
+echo "PREPRODUCTION_AUTOMATED_GATE=PASS_WITH_EXACT_TIME_BOUND_TWISTED_RC_POLICY"
 echo "PRODUCTION_ALLOWED=NO"
 echo "MANUAL_PRODUCTION_ACTIONS=PENDING"
 echo "MANUAL_PRODUCTION_ACTION_REQUIRED=external-secret-rotation,real-tls-certificate,real-domain-values,private-network-proof,backup-restore-drill,git-history-remediation,hsts-preload-decision,audit-retention-decision,capture-product-size-policy,authenticated-smoke-and-owner-signoff"
