@@ -8,7 +8,9 @@
         @page {
             size: A4;
             margin: 0.5cm 0.5cm 1.0cm 0.5cm; /* Ajuste de márgenes */
+            {% if logo %}
             background-image: url('{{ logo }}');
+            {% endif %}
             background-repeat: repeat;
             background-size: 100px 100px;
             background-opacity: 0.2;
@@ -79,7 +81,9 @@
             <tr>
                 <!-- Logo de la Clínica (izquierda, abarca ambas filas) -->
                 <td rowspan="2" style="width: 15%; text-align:center; padding: 1px; vertical-align: middle;">
+                    {% if logo %}
                     <img src="{{ logo }}" class="header-img">
+                    {% endif %}
                 </td>
 
                 <!-- Información de la Clínica y Especialista (centro) -->

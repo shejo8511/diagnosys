@@ -1,4 +1,4 @@
-"""Bounded regression of all six RC fixes, isolated from application imports.
+"""Bounded regression of all six stable fixes, isolated from application imports.
 
 The protocol probes run in short-lived subprocesses with no sockets or database.
 Only this exact security harness contains the intentionally test-only mail code.
@@ -136,7 +136,7 @@ def imap_redos():
 
 
 if __name__=='__main__':
-    assert importlib.metadata.version('Twisted')=='26.10.0rc1'
+    assert importlib.metadata.version('Twisted')=='26.10.0'
     tests={'http':http_headers,'telnet':telnet_bound,'imap_search':imap_search,'xml':xml_bounds,'irc':irc_bound,'imap_redos':imap_redos}
     label=sys.argv[1]
     try:
@@ -150,7 +150,7 @@ if __name__=='__main__':
 
 
 @pytest.mark.parametrize("label", ["http", "telnet", "imap_search", "xml", "irc", "imap_redos"])
-def test_exact_twisted_rc_security_fix(label):
+def test_exact_twisted_security_fix(label):
     result = subprocess.run(
         [sys.executable, "-B", "-c", PROBE, label],
         capture_output=True, text=True, timeout=10,

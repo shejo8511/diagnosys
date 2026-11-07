@@ -1,6 +1,6 @@
-"""Negative controls for a fail-closed RC policy, never vulnerability ignores."""
+"""Negative controls for the exact stable policy, never vulnerability ignores."""
 from copy import deepcopy
-from datetime import date
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -35,18 +35,16 @@ def classify(report, installed=None):
     return gate.classify_audit(report, INSTALLED if installed is None else installed, LOCK)
 
 
-@pytest.mark.parametrize("day", [date(2026, 10, 24), date(2026, 11, 6)])
-def test_policy_active_window(day):
-    gate.validate_policy(policy(), day, EMPTY_EXCEPTIONS)
+@pytest.mark.parametrize("value", [policy(), json.loads((ROOT / "security/twisted_stable_policy.json").read_text())])
+def test_exact_stable_policy_is_accepted(value):
+    gate.validate_policy(value, EMPTY_EXCEPTIONS)
 
 
-@pytest.mark.parametrize("day", [
-    date(2026, 10, 23), date(2026, 11, 7), date(2026, 11, 17),
-    date(2026, 11, 18), date(2027, 1, 1),
-])
-def test_policy_fails_before_approval_at_review_and_hard_deadline(day):
-    with pytest.raises(ValueError):
-        gate.validate_policy(policy(), day, EMPTY_EXCEPTIONS)
+@pytest.mark.parametrize("field", ["review_date", "hard_review_deadline", "review_checkpoint",
+                                   "stable_replacement_grace_days", "production_allowed"])
+def test_rc_time_and_prerelease_controls_are_retired(field):
+    assert field not in policy()
+    gate.validate_policy(policy(), EMPTY_EXCEPTIONS)
 
 
 @pytest.mark.parametrize("key,value", [
@@ -62,7 +60,7 @@ def test_policy_cannot_broaden_scope(key, value):
     changed = policy()
     changed[key] = value
     with pytest.raises(ValueError):
-        gate.validate_policy(changed, date(2026, 10, 24), EMPTY_EXCEPTIONS)
+        gate.validate_policy(changed, EMPTY_EXCEPTIONS)
 
 
 @pytest.mark.parametrize("exceptions", [
@@ -72,7 +70,7 @@ def test_policy_cannot_broaden_scope(key, value):
 ])
 def test_no_advisory_exception_can_be_reintroduced(exceptions):
     with pytest.raises(ValueError):
-        gate.validate_policy(policy(), date(2026, 10, 24), exceptions)
+        gate.validate_policy(policy(), exceptions)
 
 
 def test_duplicate_json_fields_fail_closed():
@@ -92,7 +90,7 @@ def test_empty_complete_audit_is_the_only_accepted_result():
     ("GHSA-8pqf-f4m5-798g", ["CVE-2026-106454"]),
     ("GHSA-q7qq-6mhp-9rc4", ["CVE-2026-115877"]),
 ])
-def test_fixed_rc_findings_require_metadata_reconciliation_not_exception(primary, aliases):
+def test_fixed_stable_findings_require_metadata_reconciliation_not_exception(primary, aliases):
     report = audit()
     report["dependencies"][0]["vulns"] = [{"id": primary, "aliases": aliases}]
     counts = classify(report)
@@ -124,7 +122,7 @@ def test_other_package_finding_is_not_approved():
     assert classify(report)["unapproved"] == 1
 
 
-@pytest.mark.parametrize("version", ["26.4.0", "26.10.0rc2", "26.10.0"])
+@pytest.mark.parametrize("version", ["26.4.0", "26.10.0rc1", "26.10.0rc2", "26.10.1"])
 def test_installed_version_drift_fails(version):
     with pytest.raises(ValueError):
         classify(audit(), dict(INSTALLED, twisted=version))
@@ -162,21 +160,28 @@ def upstream():
             "identifiers": [{"value": key}, {"value": cve}],
             "vulnerabilities": [{"package": {"ecosystem": "pip", "name": "Twisted"},
                                  "vulnerable_version_range": "<= 26.4.0",
-                                 "first_patched_version": None if key == "GHSA-8pqf-f4m5-798g" else gate.VERSION}],
+                                 "first_patched_version": None if key == "GHSA-8pqf-f4m5-798g" else "26.10.0rc1"}],
         }
-    return advisories, {"info": {"name": "Twisted"}, "releases": {"26.4.0": [{"yanked": False}]}}
+    return advisories, {"info": {"name": "Twisted"}, "releases": {gate.VERSION: [{"yanked": False}]}}
 
 
-def test_reviewed_ranges_and_other_prereleases_do_not_claim_stable_fix(upstream):
+def test_reviewed_upstream_facts_and_approved_stable_release(upstream):
     advisories, releases = upstream
     releases["releases"]["26.10.0rc2"] = [{"yanked": False}]
     gate.validate_upstream(advisories, releases)
 
 
-@pytest.mark.parametrize("version", ["26.4.1", "26.10.0", "27.0.0"])
-def test_new_stable_release_immediately_blocks_rc(upstream, version):
+@pytest.mark.parametrize("version", ["26.10.1", "27.0.0", "27.1.0"])
+def test_newer_stable_release_does_not_reactivate_rc_availability_blocker(upstream, version):
     advisories, releases = upstream
     releases["releases"][version] = [{"yanked": False}]
+    gate.validate_upstream(advisories, releases)
+
+
+@pytest.mark.parametrize("files", [None, [], [{"yanked": True}], [{}]])
+def test_approved_stable_release_must_be_present_and_not_yanked(upstream, files):
+    advisories, releases = upstream
+    releases["releases"][gate.VERSION] = files
     with pytest.raises(ValueError):
         gate.validate_upstream(advisories, releases)
 
@@ -207,7 +212,7 @@ def test_upstream_material_change_requires_review(upstream, kind):
 @pytest.fixture
 def artifact():
     return {"info": {"name": "Twisted", "version": gate.VERSION}, "vulnerabilities": [], "urls": [{
-        "filename": "twisted-26.10.0rc1-py3-none-any.whl", "packagetype": "bdist_wheel",
+        "filename": gate.WHEEL_NAME, "packagetype": "bdist_wheel",
         "yanked": False, "digests": {"sha256": gate.WHEEL_SHA256},
         "url": "https://files.pythonhosted.org/synthetic-test-wheel.whl",
         "requires_python": ">=3.10",
@@ -242,10 +247,11 @@ def test_changed_artifact_fails_closed(artifact, kind):
 
 
 def runtime_cases():
-    names = ["test_exact_twisted_rc_security_fix[" + label + "]" for label in gate.FIX_LABELS]
+    names = ["test_exact_twisted_security_fix[" + label + "]" for label in gate.FIX_LABELS]
     names += ["test_daphne_rejects_invalid_header_without_dispatch[" + label + "]"
               for label in ("bare_lf", "bare_cr", "nul")]
     names += ["test_daphne_real_websocket_activity_never_loads_imap"]
+    names += ["synthetic_reachability_guard_" + str(index) for index in range(16)]
     return [ET.Element("testcase", name=name) for name in names]
 
 
@@ -253,7 +259,7 @@ def test_all_six_fixes_and_real_runtime_proofs_required():
     gate.validate_runtime_report(runtime_cases())
 
 
-@pytest.mark.parametrize("missing", range(10))
+@pytest.mark.parametrize("missing", range(26))
 def test_each_missing_fix_or_runtime_proof_fails(missing):
     cases = runtime_cases()
     cases.pop(missing)
@@ -274,38 +280,36 @@ def test_downloaded_artifact_digest_is_enforced():
         gate.validate_installed_wheel(b"not-the-approved-wheel", None)
 
 
-def reviewed_policy():
-    result = policy()
-    result["review_checkpoint"] = {
-        "status": "OWNER_REVIEWED_CONTINUE_TO_HARD_DEADLINE", "reviewed_on": "2026-11-07",
-        "owner_authorization": "APPROVE_TWISTED_RC_CHECKPOINT_2026_11_07",
-    }
-    return result
+def test_stable_policy_file_replaces_rc_file():
+    assert not (ROOT / "security/twisted_rc_policy.json").exists()
+    assert gate.Version(gate.VERSION).is_prerelease is False
 
 
-def test_checkpoint_is_not_the_hard_expiration_after_explicit_owner_review():
-    gate.validate_policy(reviewed_policy(), date(2026, 11, 17), EMPTY_EXCEPTIONS)
-
-
-def test_review_does_not_extend_absolute_deadline():
-    with pytest.raises(ValueError, match="HARD_DEADLINE"):
-        gate.validate_policy(reviewed_policy(), date(2026, 11, 18), EMPTY_EXCEPTIONS)
+def test_duplicate_runtime_cases_do_not_fill_missing_proof():
+    cases = runtime_cases()
+    cases[-1] = cases[-2]
+    with pytest.raises(ValueError):
+        gate.validate_runtime_report(cases)
 
 
 @pytest.mark.parametrize("key,value", [
-    ("status", "AUTOMATICALLY_REVIEWED"), ("reviewed_on", "2026-11-06"),
-    ("reviewed_on", "2026-11-19"), ("owner_authorization", None),
+    ("review_checkpoint", {"status": "PENDING"}),
+    ("release_kind", "RC"), ("allowed_version", "26.10.0rc1"),
+    ("publishing_repository", "untrusted/twisted"),
 ])
-def test_checkpoint_cannot_autoapprove_or_predate_review(key, value):
-    result = reviewed_policy()
-    result["review_checkpoint"][key] = value
+def test_stable_policy_rejects_prerelease_fallback_or_wrong_publisher(key, value):
+    value_policy = policy()
+    value_policy[key] = value
     with pytest.raises(ValueError):
-        gate.validate_policy(result, date(2026, 11, 7), EMPTY_EXCEPTIONS)
+        gate.validate_policy(value_policy, EMPTY_EXCEPTIONS)
 
 
-def test_review_pending_has_specific_failure_category():
-    with pytest.raises(ValueError, match="RC_REVIEW_CHECKPOINT_PENDING"):
-        gate.validate_policy(policy(), date(2026, 11, 7), EMPTY_EXCEPTIONS)
+def test_locked_prerelease_cannot_be_used_as_fallback(tmp_path, monkeypatch):
+    (tmp_path / "requirements").mkdir()
+    (tmp_path / "requirements/phase5.lock.txt").write_text("Twisted==26.10.0rc1\n")
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match="UNAPPROVED_PRERELEASE"):
+        gate.locked_versions()
 
 
 @pytest.mark.parametrize("error", [FileNotFoundError(), OSError(), subprocess.TimeoutExpired("auditor", 1)])
@@ -410,3 +414,65 @@ def test_twisted_probe_process_failure_blocks_gate(monkeypatch):
     monkeypatch.setattr(gate.subprocess, "run", fail)
     with pytest.raises(subprocess.CalledProcessError):
         gate.runtime_proof()
+
+
+@pytest.fixture
+def carried_proof(tmp_path, monkeypatch, provenance):
+    # Synthetic trusted-anchor fixture: this unit test does not verify a signature.
+    wheel = b"synthetic-approved-artifact"
+    digest = hashlib.sha256(wheel).hexdigest()
+    provenance_raw = json.dumps(provenance).encode()
+    proof = {"status": "PASS", "cryptographic_verification": True,
+             "wheel_sha256": digest, "provenance_sha256": hashlib.sha256(provenance_raw).hexdigest()}
+    receipt = {"status": "PASS", "gate": 4, "artifact_verified": True, "provenance_verified": True,
+               "tls_certificate_verification": True, "hostname_verification": True}
+    for name, raw in {"gate4-retry-result.json": json.dumps(receipt).encode(),
+                      "06_provenance_receipt.json": json.dumps(proof).encode(),
+                      "official-provenance.json": provenance_raw, gate.WHEEL_NAME: wheel}.items():
+        (tmp_path / name).write_bytes(raw)
+    monkeypatch.setattr(gate, "GATE4_RECEIPT_SHA256", hashlib.sha256((tmp_path / "gate4-retry-result.json").read_bytes()).hexdigest())
+    monkeypatch.setattr(gate, "GATE4_PROVENANCE_RECEIPT_SHA256", hashlib.sha256((tmp_path / "06_provenance_receipt.json").read_bytes()).hexdigest())
+    monkeypatch.setattr(gate, "WHEEL_SHA256", digest)
+    return tmp_path, wheel
+
+
+def test_exact_approved_proof_can_be_carried_without_network_or_reverification(carried_proof, monkeypatch):
+    directory, wheel = carried_proof
+    def forbidden(*args, **kwargs):
+        pytest.fail("CARRIED_PROOF_MUST_NOT_DOWNLOAD_OR_REVERIFY")
+    monkeypatch.setattr(gate, "fetch_bytes", forbidden)
+    monkeypatch.setattr(gate, "verify_provenance", forbidden)
+    assert gate.carried_artifact(directory) == wheel
+
+
+@pytest.mark.parametrize("name", ["gate4-retry-result.json", "06_provenance_receipt.json",
+                                   "official-provenance.json", gate.WHEEL_NAME])
+def test_any_tampered_carried_evidence_fails(carried_proof, name):
+    directory, _ = carried_proof
+    path = directory / name
+    path.write_bytes(path.read_bytes() + b"changed")
+    with pytest.raises(ValueError):
+        gate.carried_artifact(directory)
+
+
+@pytest.mark.parametrize("name", ["gate4-retry-result.json", "06_provenance_receipt.json",
+                                   "official-provenance.json", gate.WHEEL_NAME])
+def test_missing_carried_evidence_fails_closed(carried_proof, name):
+    directory, _ = carried_proof
+    (directory / name).unlink()
+    with pytest.raises(OSError):
+        gate.carried_artifact(directory)
+
+
+@pytest.mark.parametrize("field", ["artifact_verified", "provenance_verified", "hostname_verification",
+                                   "tls_certificate_verification"])
+def test_carried_proof_requires_all_success_conditions(carried_proof, monkeypatch, field):
+    directory, _ = carried_proof
+    path = directory / "gate4-retry-result.json"
+    receipt = json.loads(path.read_bytes())
+    receipt[field] = False
+    raw = json.dumps(receipt).encode()
+    path.write_bytes(raw)
+    monkeypatch.setattr(gate, "GATE4_RECEIPT_SHA256", hashlib.sha256(raw).hexdigest())
+    with pytest.raises(ValueError, match="GATE4_PROOF_NOT_COMPLETE"):
+        gate.carried_artifact(directory)

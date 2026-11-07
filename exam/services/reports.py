@@ -52,7 +52,7 @@ def generate_exam_report(
         {
             "patient": patient,
             "patientExam": exam,
-            "logo": f"{settings.MEDIA_ROOT}/{company.logo}",
+            "logo": f"{settings.MEDIA_ROOT}/{company.logo}" if company.logo else None,
             "logoExam": f"{settings.MEDIA_ROOT}/{type_exam.type_exam_url}",
             "company": company,
             "nameTypeExam": type_exam.name,

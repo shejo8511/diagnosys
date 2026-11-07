@@ -1,4 +1,4 @@
-"""Mail remains outside the application boundary, including with the fixed RC."""
+"""Mail remains outside the application boundary with the fixed stable release."""
 
 import ast
 import base64
@@ -77,7 +77,7 @@ def test_no_new_mail_feature_or_listener_configuration_in_project_text():
         "tests/security_hardening/test_dependency_security_gate.py",
         "tests/security_hardening/test_twisted_imap_reachability.py",
         # Bounded protocol regression runs only in an isolated subprocess.
-        "tests/security_hardening/test_twisted_rc_fixes.py",
+        "tests/security_hardening/test_twisted_security_fixes.py",
     }
     failures = []
     for path in project_files(ROOT):
@@ -127,14 +127,14 @@ def test_network_guard_rejects_mail_exposure(config):
     assert forbidden_network_config(config)
 
 
-def test_fixed_rc_does_not_retain_an_advisory_exception():
+def test_fixed_stable_does_not_retain_an_advisory_exception():
     policy = json.loads(POLICY.read_text())
     assert policy == {"schema_version": 1, "exceptions": []}
-    rc = json.loads((ROOT / "security/twisted_rc_policy.json").read_text())
-    assert rc["allowed_version"] == "26.10.0rc1"
-    assert rc["review_date"] == "2026-11-07"
-    assert rc["hard_review_deadline"] == "2026-11-18"
-    assert rc["production_allowed"] is False
+    stable = json.loads((ROOT / "security/twisted_stable_policy.json").read_text())
+    assert stable["allowed_version"] == "26.10.0"
+    assert stable["release_kind"] == "STABLE"
+    assert not {"review_date", "hard_review_deadline", "production_allowed"} & stable.keys()
+    assert not (ROOT / "security/twisted_rc_policy.json").exists()
 
 
 SERVER = r'''

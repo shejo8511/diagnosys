@@ -52,9 +52,11 @@ def test_pdf_renderer_returns_nonempty_pdf_response(domain_data):
 
 
 def test_pdf_renderer_preserves_synthetic_text_page_and_image_contract(
-    domain_data, tmp_path
+    domain_data
 ):
-    image_path = tmp_path / "phase5-synthetic-sample.png"
+    image_root = Path(settings.MEDIA_ROOT) / "synthetic-report-assets"
+    image_root.mkdir(parents=True, exist_ok=True)
+    image_path = image_root / "phase5-synthetic-sample.png"
     Image.new("RGB", (12, 8), color=(20, 40, 60)).save(image_path, format="PNG")
     sample = SimpleNamespace(
         name=image_path.name,
@@ -72,7 +74,7 @@ def test_pdf_renderer_preserves_synthetic_text_page_and_image_contract(
             "sample_exam": [sample],
             "logo": "",
             "logoExam": "",
-            "rutaImg": f"{tmp_path}/",
+            "rutaImg": f"{image_root}/",
         },
     )
 

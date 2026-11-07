@@ -111,7 +111,9 @@ else:
         directory.mkdir(parents=True, exist_ok=True)
         assert not heavy_modules()
         result = generate_exam_report(actor=actor, username=actor.username, exam_id=exam.pk)
-        assert "xhtml2pdf" in sys.modules and "pyhanko" in sys.modules
+        assert "xhtml2pdf" in sys.modules
+        # Signing is optional upstream; an unsigned report must keep it lazy.
+        assert "pyhanko" not in sys.modules and "pyhanko_certvalidator" not in sys.modules
         assert result.content.startswith(b"%PDF-") and len(result.content) > 100
         assert result.path.read_bytes() == result.content
         assert result.path.is_relative_to(settings.BASE_DIR)

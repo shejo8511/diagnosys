@@ -1,11 +1,10 @@
-"""Fail-closed audit and exact, non-production Twisted RC validation.
+"""Fail-closed audit and exact official stable Twisted validation.
 
 The artifact digest binds the owner-verified official PyPI wheel/provenance.
-There are no advisory exceptions. The first stable replacement blocks this
-candidate immediately: no unapproved grace period or automatic extension.
+There are no advisory exceptions or prerelease fallbacks. Stable provenance
+does not approve the application for production or waive fresh security probes.
 """
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import importlib.metadata
 from io import BytesIO
@@ -27,8 +26,13 @@ from packaging.version import Version
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "26.10.0rc1"
-WHEEL_SHA256 = "9a8689a7ab8180b16917aa585cc4d8dafcef620162b17b8aab3719b485b321e8"
+VERSION = "26.10.0"
+WHEEL_NAME = "twisted-26.10.0-py3-none-any.whl"
+WHEEL_SHA256 = "3732f42af218925a0fe78d6668db55853f7fb532245a89a2669babe7d3000fa8"
+# Owner-accepted Gate 4 evidence, not a generic 'skip verification' switch.
+# Only these exact receipts can carry the already verified signature forward.
+GATE4_RECEIPT_SHA256 = "3d79da318e4359c9ef664c2a0116e097f5b4588082f99ff20f5290c87269315f"
+GATE4_PROVENANCE_RECEIPT_SHA256 = "c7e3b750a9cf53257408454bf805e07b38ee3c6a169274513fcaa89312dea0a1"
 ADVISORIES = {
     "GHSA-q7qq-6mhp-9rc4": "CVE-2026-115877",
     "GHSA-cwm5-jh59-mwxr": "CVE-2026-115778",
@@ -38,17 +42,13 @@ ADVISORIES = {
     "GHSA-8pqf-f4m5-798g": "CVE-2026-106454",
 }
 EXPECTED = {
-    "schema_version": 1, "package": "Twisted", "allowed_version": VERSION,
-    "wheel_sha256": WHEEL_SHA256, "approved_on": "2026-10-24",
-    "review_date": "2026-11-07", "hard_review_deadline": "2026-11-18",
-    "stable_replacement_grace_days": 0, "production_allowed": False,
-    "allowed_scopes": ["LOCAL_DEVELOPMENT", "TEST_ENVIRONMENTS", "SECURITY_VALIDATION",
-                       "LOCKFILE_CANDIDATE", "COMMIT_CANDIDATE"],
-    "owner_decision": "EXACT_TIME_BOUND_OFFICIAL_TWISTED_RC",
-    "review_checkpoint": {"status": "PENDING", "reviewed_on": None, "owner_authorization": None},
+    "schema_version": 2, "package": "Twisted", "allowed_version": VERSION,
+    "wheel_sha256": WHEEL_SHA256, "release_kind": "STABLE",
+    "publishing_repository": "twisted/twisted", "approved_on": "2026-11-07",
+    "owner_decision": "EXACT_OFFICIAL_TWISTED_STABLE_TRANSITION",
 }
 FIX_LABELS = ("http", "telnet", "imap_search", "xml", "irc", "imap_redos")
-FIX_TEST = "tests/security_hardening/test_twisted_rc_fixes.py"
+FIX_TEST = "tests/security_hardening/test_twisted_security_fixes.py"
 REACHABILITY_TEST = "tests/security_hardening/test_twisted_imap_reachability.py"
 HTTP_TEST = "tests/security_hardening/test_daphne_request_smuggling.py"
 
@@ -73,32 +73,16 @@ def parse_json(raw):
         raise ValueError("INVALID_JSON_UNKNOWN_RESULT") from None
 
 
-def validate_policy(policy, today, exceptions):
+def validate_policy(policy, exceptions):
     require(isinstance(policy, dict), "POLICY_SCHEMA")
-    checkpoint = policy.get("review_checkpoint")
-    fixed_policy = dict(policy, review_checkpoint=EXPECTED["review_checkpoint"])
     # JSON identity also distinguishes bool from int and rejects extra fields.
-    require(json.dumps(fixed_policy, sort_keys=True) == json.dumps(EXPECTED, sort_keys=True),
+    require(json.dumps(policy, sort_keys=True) == json.dumps(EXPECTED, sort_keys=True),
             "POLICY_NOT_EXACT_OWNER_DECISION")
     require(json.dumps(exceptions, sort_keys=True) ==
             json.dumps({"schema_version": 1, "exceptions": []}, sort_keys=True),
             "ADVISORY_EXCEPTIONS_FORBIDDEN")
-    require(EXPECTED["approved_on"] <= today.isoformat() < EXPECTED["hard_review_deadline"],
-            "RC_NOT_AUTHORIZED_OR_HARD_DEADLINE_REACHED")
-    if checkpoint != EXPECTED["review_checkpoint"]:
-        require(isinstance(checkpoint, dict) and set(checkpoint) ==
-                {"status", "reviewed_on", "owner_authorization"}, "REVIEW_RECEIPT_SCHEMA")
-        require(checkpoint["status"] == "OWNER_REVIEWED_CONTINUE_TO_HARD_DEADLINE" and
-                checkpoint["owner_authorization"] == "APPROVE_TWISTED_RC_CHECKPOINT_2026_11_07",
-                "REVIEW_OWNER_AUTHORIZATION_REQUIRED")
-        require(isinstance(checkpoint["reviewed_on"], str) and
-                EXPECTED["review_date"] <= checkpoint["reviewed_on"] <= today.isoformat(),
-                "REVIEW_DATE_INVALID")
-        # Strict calendar validation; the receipt never changes the hard deadline.
-        require(datetime.strptime(checkpoint["reviewed_on"], "%Y-%m-%d").date().isoformat() ==
-                checkpoint["reviewed_on"], "REVIEW_DATE_INVALID")
-    elif today.isoformat() >= EXPECTED["review_date"]:
-        raise ValueError("RC_REVIEW_CHECKPOINT_PENDING")
+    require(not Version(VERSION).is_prerelease and not Version(VERSION).is_devrelease,
+            "STABLE_VERSION_REQUIRED")
 
 
 def validate_upstream(advisories, package):
@@ -116,22 +100,21 @@ def validate_upstream(advisories, package):
         row = rows[0]
         require(row["vulnerable_version_range"] == "<= 26.4.0", "UPSTREAM_RANGE_CHANGED")
         require(not SpecifierSet(row["vulnerable_version_range"]).contains(VERSION, prereleases=True),
-                "RC_INSIDE_AFFECTED_RANGE")
-        expected_patch = None if key == "GHSA-8pqf-f4m5-798g" else VERSION
+                "STABLE_VERSION_INSIDE_AFFECTED_RANGE")
+        # These are the reviewed upstream facts, not permission to install an RC.
+        expected_patch = None if key == "GHSA-8pqf-f4m5-798g" else "26.10.0rc1"
         require(row["first_patched_version"] == expected_patch, "UPSTREAM_FIX_METADATA_CHANGED")
     require(canonicalize_name(package["info"]["name"]) == "twisted", "RELEASE_PACKAGE_MISMATCH")
-    stable = [Version(v) for v, files in package["releases"].items()
-              if not Version(v).is_prerelease and not Version(v).is_devrelease
-              and any(not f.get("yanked") for f in files)]
-    require(stable and max(stable) == Version("26.4.0"),
-            "STABLE_RELEASE_AVAILABLE_OR_RELEASE_DRIFT_REVIEW_REQUIRED")
+    files = package["releases"].get(VERSION)
+    require(isinstance(files, list) and any(f.get("yanked") is False for f in files),
+            "APPROVED_STABLE_RELEASE_UNAVAILABLE")
 
 
 def validate_artifact(metadata):
     require(canonicalize_name(metadata["info"]["name"]) == "twisted" and
             metadata["info"]["version"] == VERSION, "ARTIFACT_IDENTITY")
     require(metadata.get("vulnerabilities") == [], "ADVISORY_METADATA_RECONCILIATION_REQUIRED")
-    wheels = [f for f in metadata["urls"] if f["filename"] == "twisted-26.10.0rc1-py3-none-any.whl"]
+    wheels = [f for f in metadata["urls"] if f["filename"] == WHEEL_NAME]
     require(len(wheels) == 1, "EXACT_WHEEL_MISSING")
     wheel = wheels[0]
     require(wheel["packagetype"] == "bdist_wheel" and wheel["yanked"] is False, "WHEEL_UNAVAILABLE")
@@ -167,7 +150,7 @@ def verify_provenance(attestation_bin, provenance, raw):
     validate_provenance(provenance)
     require(isinstance(attestation_bin, str) and attestation_bin, "PROVENANCE_VERIFIER_REQUIRED")
     with tempfile.TemporaryDirectory(prefix="diagnosys-provenance-") as directory:
-        wheel = Path(directory) / "twisted-26.10.0rc1-py3-none-any.whl"
+        wheel = Path(directory) / WHEEL_NAME
         evidence = Path(directory) / "provenance.json"
         wheel.write_bytes(raw)
         evidence.write_text(json.dumps(provenance))
@@ -182,6 +165,30 @@ def verify_provenance(attestation_bin, provenance, raw):
                 "PROVENANCE_VERIFIER_SUCCESS_RECEIPT_MISSING")
 
 
+def carried_artifact(directory):
+    """Reuse only the exact owner-approved signature proof; never redownload it."""
+    directory = Path(directory)
+    receipt_raw = (directory / "gate4-retry-result.json").read_bytes()
+    proof_raw = (directory / "06_provenance_receipt.json").read_bytes()
+    require(hashlib.sha256(receipt_raw).hexdigest() == GATE4_RECEIPT_SHA256,
+            "GATE4_RECEIPT_IDENTITY_CHANGED")
+    require(hashlib.sha256(proof_raw).hexdigest() == GATE4_PROVENANCE_RECEIPT_SHA256,
+            "GATE4_PROVENANCE_RECEIPT_CHANGED")
+    receipt, proof = parse_json(receipt_raw), parse_json(proof_raw)
+    require(receipt["status"] == proof["status"] == "PASS" and receipt["gate"] == 4 and
+            receipt["artifact_verified"] is True and receipt["provenance_verified"] is True and
+            receipt["tls_certificate_verification"] is True and receipt["hostname_verification"] is True and
+            proof["cryptographic_verification"] is True and proof["wheel_sha256"] == WHEEL_SHA256,
+            "GATE4_PROOF_NOT_COMPLETE")
+    provenance_raw = (directory / "official-provenance.json").read_bytes()
+    require(hashlib.sha256(provenance_raw).hexdigest() == proof["provenance_sha256"],
+            "GATE4_PROVENANCE_BYTES_CHANGED")
+    validate_provenance(parse_json(provenance_raw))
+    raw = (directory / WHEEL_NAME).read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == WHEEL_SHA256, "GATE4_ARTIFACT_BYTES_CHANGED")
+    return raw
+
+
 def locked_versions():
     result = {}
     for line in (ROOT / "requirements/phase5.lock.txt").read_text().splitlines():
@@ -190,8 +197,7 @@ def locked_versions():
         name = canonicalize_name(name)
         require(name not in result, "DUPLICATE_LOCK_PACKAGE")
         parsed = Version(version)
-        require(not (parsed.is_prerelease or parsed.is_devrelease) or
-                (name == "twisted" and version == VERSION), "UNAPPROVED_PRERELEASE")
+        require(not (parsed.is_prerelease or parsed.is_devrelease), "UNAPPROVED_PRERELEASE")
         result[name] = version
     require(result.get("twisted") == VERSION, "LOCK_TWISTED_DRIFT")
     return result
@@ -239,7 +245,7 @@ def fetch_bytes(url, limit):
     require(urlsplit(url).scheme == "https" and urlsplit(url).hostname in
             {"api.github.com", "pypi.org", "files.pythonhosted.org"}, "UPSTREAM_ORIGIN")
     request = urllib.request.Request(url, headers={"Accept": "application/json",
-                                                 "User-Agent": "DiagnoSys-exact-RC-security-gate"})
+                                                 "User-Agent": "DiagnoSys-exact-stable-security-gate"})
     try:
         with urllib.request.urlopen(request, timeout=45) as response:
             require(response.url == url, "UPSTREAM_REDIRECT_REQUIRES_REVIEW")
@@ -279,7 +285,9 @@ def evaluate_audit_result(result, installed, expected):
 def validate_runtime_report(cases):
     require(cases and all(not any(c.find(k) is not None for k in ("skipped", "failure", "error"))
                          for c in cases), "RUNTIME_PROOF_SKIPPED_OR_FAILED")
-    required = {"test_exact_twisted_rc_security_fix[" + label + "]" for label in FIX_LABELS}
+    require(len(cases) >= 26 and len({c.attrib["name"] for c in cases}) == len(cases),
+            "RUNTIME_PROOF_INCOMPLETE_OR_DUPLICATED")
+    required = {"test_exact_twisted_security_fix[" + label + "]" for label in FIX_LABELS}
     required |= {"test_daphne_rejects_invalid_header_without_dispatch[" + label + "]"
                  for label in ("bare_lf", "bare_cr", "nul")}
     required.add("test_daphne_real_websocket_activity_never_loads_imap")
@@ -291,7 +299,7 @@ def runtime_proof():
             os.environ.get("TEST_DB_NAME") == "test_diagnosys_phase2" and
             os.environ.get("TEST_DB_HOST") == "localhost" and os.environ.get("TEST_DB_PORT") == "5434",
             "RUNTIME_PROOF_REQUIRES_ISOLATED_TEST_ENVIRONMENT")
-    with tempfile.TemporaryDirectory(prefix="diagnosys-rc-proof-") as directory:
+    with tempfile.TemporaryDirectory(prefix="diagnosys-stable-proof-") as directory:
         receipt = Path(directory) / "tests.xml"
         subprocess.run([sys.executable, "-B", "-m", "pytest", FIX_TEST, HTTP_TEST, REACHABILITY_TEST,
                         "-q", "--runxfail", "--junitxml", str(receipt)],
@@ -303,10 +311,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audit-bin", required=True)
     parser.add_argument("--attestation-bin", default=os.environ.get("PYPI_ATTESTATIONS_BIN"))
+    parser.add_argument("--verified-artifact-dir", default=os.environ.get("TWISTED_VERIFIED_ARTIFACT_DIR"),
+                        help="Optional exact owner-approved Gate 4 evidence; arbitrary receipts are rejected.")
     args = parser.parse_args()
-    policy = parse_json((ROOT / "security/twisted_rc_policy.json").read_text())
+    policy = parse_json((ROOT / "security/twisted_stable_policy.json").read_text())
     exceptions = parse_json((ROOT / "security/advisory_exceptions.json").read_text())
-    validate_policy(policy, datetime.now(timezone.utc).date(), exceptions)
+    validate_policy(policy, exceptions)
     require(sys.version.split()[0] == "3.13.15", "PYTHON_VERSION")
     require(sys.flags.optimize == 0, "OPTIMIZED_PYTHON_PROBES_FORBIDDEN")
     expected = locked_versions()
@@ -319,16 +329,19 @@ def main():
     advisories = {key: fetch_json("https://api.github.com/advisories/" + key) for key in ADVISORIES}
     validate_upstream(advisories, fetch_json("https://pypi.org/pypi/Twisted/json"))
     wheel = validate_artifact(fetch_json("https://pypi.org/pypi/Twisted/" + VERSION + "/json"))
-    raw = fetch_bytes(wheel["url"], 16 * 1024 * 1024)
+    if args.verified_artifact_dir:
+        raw = carried_artifact(args.verified_artifact_dir)
+    else:
+        raw = fetch_bytes(wheel["url"], 16 * 1024 * 1024)
+        provenance = fetch_json("https://pypi.org/integrity/twisted/" + VERSION + "/" + wheel["filename"] + "/provenance")
+        verify_provenance(args.attestation_bin, provenance, raw)
     validate_installed_wheel(raw, importlib.metadata.distribution("Twisted"))
-    provenance = fetch_json("https://pypi.org/integrity/twisted/" + VERSION + "/" + wheel["filename"] + "/provenance")
-    verify_provenance(args.attestation_bin, provenance, raw)
     runtime_proof()
-    validate_policy(policy, datetime.now(timezone.utc).date(), exceptions)
+    validate_policy(policy, exceptions)
     print("PIP_AUDIT_COUNTS=" + json.dumps(counts, sort_keys=True))
     print("PIP_AUDIT_APPROVED_EXCEPTIONS=0")
     print("PIP_AUDIT_UNAPPROVED_FINDINGS=0")
-    print("DEPENDENCY_SECURITY_GATE=PASS_WITH_EXACT_TIME_BOUND_TWISTED_RC_POLICY")
+    print("DEPENDENCY_SECURITY_GATE=PASS")
     print("PRODUCTION_ALLOWED=NO")
 
 
