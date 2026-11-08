@@ -69,6 +69,10 @@ def test_business_write_rolls_back_when_mandatory_audit_fails(
 
 
 def test_current_exam_sample_capture_and_report_services_emit_events(domain_data):
+    # A selected sample is a real resource; report generation must not silently omit it.
+    sample_path = Path(settings.MEDIA_ROOT) / str(domain_data["sample_a"].sample_url)
+    sample_path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (2, 2), (20, 40, 60)).save(sample_path, format="JPEG")
     session = start_exam_session(
         actor=domain_data["user_a"],
         identification=domain_data["patient_a"].identification,

@@ -118,7 +118,7 @@
                 <tr>
                 {% endif %}
                     <td style="font-size:12px;text-align:center;">
-                        <img src="{{rutaImg}}{{objeto.name}}" alt="{{objeto.name}}" class="img-large">
+                        <img src="{{objeto.resource_path}}" alt="{{objeto.name}}" class="img-large">
                         <p>{{objeto.diagnostic}}</p>
                     </td>
                 {% if forloop.counter|divisibleby:3 or forloop.last %}

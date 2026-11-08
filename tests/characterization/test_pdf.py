@@ -27,6 +27,9 @@ def _prepare_pdf_directory(domain_data):
         / f"{exam.pk}_{domain_data['patient_a'].identification}_{domain_data['exam_type'].name}_{dateNowEcuador()}"
     )
     directory.mkdir(parents=True, exist_ok=True)
+    # This is an existing historical report location, not a lookup hint.
+    exam.exam_url = "/media/" + (directory / "synthetic-legacy.pdf").relative_to(settings.MEDIA_ROOT).as_posix()
+    exam.save(update_fields=["exam_url"])
     return directory
 
 
@@ -61,6 +64,7 @@ def test_pdf_renderer_preserves_synthetic_text_page_and_image_contract(
     sample = SimpleNamespace(
         name=image_path.name,
         diagnostic="PHASE5 SYNTHETIC FINDING",
+        resource_path=image_path,
     )
 
     response = render_to_pdf(
@@ -74,7 +78,6 @@ def test_pdf_renderer_preserves_synthetic_text_page_and_image_contract(
             "sample_exam": [sample],
             "logo": "",
             "logoExam": "",
-            "rutaImg": f"{image_root}/",
         },
     )
 
