@@ -19,6 +19,9 @@ const input: PatientCreateInput = {
 };
 
 describe("useCreatePatient", () => {
+  it("uses a single versioned detail key containing only the Patient id", () => {
+    expect(patientQueryKeys.detail(41)).toEqual(["patients", "detail", 41]);
+  });
   it("does not retry an ambiguous failed write", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
@@ -41,7 +44,7 @@ describe("useCreatePatient", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
-  it("invalidates only Patient lists and seeds confirmed detail data", async () => {
+  it("invalidates Patient lists without seeding an unversioned detail from POST", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -65,11 +68,24 @@ describe("useCreatePatient", () => {
     });
 
     expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
-    expect(client.getQueryData(patientQueryKeys.detail(syntheticPatient.id))).toEqual(
-      syntheticPatient,
-    );
+    expect(client.getQueryData(patientQueryKeys.detail(syntheticPatient.id))).toBeUndefined();
     expect(client.getQueryData(examKey)).toEqual({ id: 73 });
     expect(client.getQueryState(examKey)?.isInvalidated).toBe(false);
     expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("invalidates an existing versioned detail without replacing its shape after POST", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ csrf_token: "synthetic-csrf" }))
+      .mockResolvedValueOnce(jsonResponse(syntheticPatient, 201)));
+    const client = createTestQueryClient();
+    const key = patientQueryKeys.detail(syntheticPatient.id);
+    const cached = { patient: syntheticPatient, etag: '"synthetic-existing"' };
+    client.setQueryData(key, cached);
+    const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useCreatePatient(), { wrapper });
+    await act(async () => { await result.current.mutateAsync(input); });
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(key)).toEqual(cached);
   });
 });

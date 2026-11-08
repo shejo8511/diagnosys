@@ -18,6 +18,7 @@ describe("application router guard", () => {
       "patients",
       "patients/new",
       "patients/:patientId",
+      "patients/:patientId/edit",
       "exams",
       "exams/:examId",
     ]);
@@ -28,9 +29,10 @@ describe("application router guard", () => {
     const detailMatch = matchRoutes(appRoutes, "/patients/41");
     expect(createMatch?.at(-1)?.route.path).toBe("patients/new");
     expect(detailMatch?.at(-1)?.route.path).toBe("patients/:patientId");
+    expect(matchRoutes(appRoutes, "/patients/41/edit")?.at(-1)?.route.path).toBe("patients/:patientId/edit");
   });
 
-  it("guards a patient route with current-session bootstrap", async () => {
+  it.each(["/patients", "/patients/41/edit"])("guards route %s with current-session bootstrap", async path => {
     const onAuthenticationRequired = vi.fn();
     vi.stubGlobal(
       "fetch",
@@ -43,7 +45,7 @@ describe("application router guard", () => {
     );
     const client = createTestQueryClient(onAuthenticationRequired);
     const memoryRouter = createMemoryRouter(appRoutes, {
-      initialEntries: ["/patients"],
+      initialEntries: [path],
     });
     render(
       <QueryClientProvider client={client}>
@@ -52,7 +54,7 @@ describe("application router guard", () => {
     );
     await screen.findByLabelText("Usuario");
     expect(memoryRouter.state.location.pathname).toBe("/login");
-    expect(new URLSearchParams(memoryRouter.state.location.search).get("returnTo")).toBe("/app/patients");
+    expect(new URLSearchParams(memoryRouter.state.location.search).get("returnTo")).toBe(`/app${path}`);
     await waitFor(() => expect(onAuthenticationRequired).toHaveBeenCalledOnce());
   });
 });

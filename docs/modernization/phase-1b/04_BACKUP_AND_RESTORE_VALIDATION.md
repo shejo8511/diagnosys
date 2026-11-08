@@ -2,7 +2,7 @@
 
 Date: 2026-08-29
 FileVault: enabled
-Encrypted backup root: `/Users/shejo8511/DiagnoSys-Backups/20260829T143215-0500`
+Encrypted backup root: `<DIAGNOSYS_LEGACY_BACKUP_ROOT>/20260829T143215-0500`
 Directory permissions: `0700`
 Artifact permissions: `0600`
 

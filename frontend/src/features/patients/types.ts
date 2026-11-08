@@ -17,6 +17,13 @@ export type PatientCreateInput = {
   birthday: string;
 };
 
+export type VersionedPatientResource = {
+  patient: Patient;
+  etag: string;
+};
+
+export type PatientUpdateInput = Partial<PatientCreateInput>;
+
 export type PatientFilters = {
   page: number;
 };

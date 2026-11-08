@@ -58,6 +58,6 @@ historical migrations and exception policy remain unchanged. Remediation needs
 owner authorization; do not bypass the gate or extend the exception.
 
 External evidence directory:
-/Users/shejo8511/Documents/DiagnoSys-Private-Evidence/phase-13a-implementation-20261024.2Hs7DK
+<DIAGNOSYS_PRIVATE_EVIDENCE_ROOT>/phase-13a-implementation-20261024.2Hs7DK
 
 These are worktree validation results, not an exact staged-tree approval.

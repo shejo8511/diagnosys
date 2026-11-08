@@ -31,7 +31,7 @@ describe("frontend architecture boundaries", () => {
 
   it("keeps feature components behind feature hooks", () => {
     for (const [feature, names] of [
-      ["patients", ["PatientListPage.tsx", "PatientDetailPage.tsx", "PatientCreatePage.tsx"]],
+      ["patients", ["PatientListPage.tsx", "PatientDetailPage.tsx", "PatientCreatePage.tsx", "PatientUpdatePage.tsx"]],
       ["exams", ["ExamListPage.tsx", "ExamDetailPage.tsx"]],
       ["session", ["LoginPage.tsx", "LogoutButton.tsx"]],
     ] as const) {
@@ -75,5 +75,34 @@ describe("frontend architecture boundaries", () => {
     expect(contents(join(sourceRoot, "features", "patients", "api.ts"))).not.toContain(
       "company_id",
     );
+  });
+
+  it("keeps version tokens opaque and update writes inside the approved adapter", () => {
+    const api = contents(join(sourceRoot, "features/patients/api.ts"));
+    expect(api).toContain('"If-Match": etag');
+    expect(api).toContain('method: "PATCH"');
+    expect(api).not.toMatch(/lock_version|If-Match[^\n]*(?:split|parseInt|Number)/);
+    expect(api).not.toMatch(/method: ["'](?:PUT|DELETE)["']/);
+    expect(files.filter(path => /method: ["']PATCH["']/.test(contents(path)))
+      .map(path => relative(sourceRoot, path))).toEqual(["features/patients/api.ts"]);
+  });
+
+  it("uses stable router blocking, no optimistic writes or draft persistence", () => {
+    const hooks = contents(join(sourceRoot, "features/patients/hooks.ts"));
+    const guard = contents(join(sourceRoot, "features/patients/PatientUnsavedChanges.tsx"));
+    expect(hooks).not.toContain("onMutate");
+    expect(hooks.match(/retry: false/g)?.length).toBe(3);
+    expect(guard).toContain("useBlocker");
+    expect(guard).not.toMatch(/unstable_|history\.(pushState|replaceState)|window\.confirm/);
+    expect(contents(join(sourceRoot, "features/patients/PatientUpdatePage.tsx")))
+      .not.toMatch(/URLSearchParams|JSON\.stringify|console\.|sendBeacon/);
+  });
+
+  it("introduces no runtime dependency or backend import for Patient Update", () => {
+    const manifest = JSON.parse(contents(join(sourceRoot, "../package.json"))) as { dependencies: Record<string, string> };
+    expect(Object.keys(manifest.dependencies).sort()).toEqual(["@tanstack/react-query", "react", "react-dom", "react-router"]);
+    const patientSource = files.filter(path => path.includes("features/patients/")).map(contents).join("\n");
+    expect(patientSource).not.toMatch(/from ["'][^"']*(?:exam_core|diagnosys_api|\.py)["']/);
+    expect(patientSource).not.toMatch(/(?:ghp_|github_pat_|AKIA)[A-Za-z0-9_]{16,}/);
   });
 });

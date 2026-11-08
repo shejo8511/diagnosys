@@ -4,7 +4,7 @@
 
 | Variable | Valor observado |
 |---|---|
-| `PROJECT_ROOT` / `DJANGO_ROOT` | `/Users/shejo8511/Desktop/ProyectoDiagnoSys/DiagnoSys/exam_core` |
+| `PROJECT_ROOT` / `DJANGO_ROOT` | `<DIAGNOSYS_REPOSITORY_ROOT>` |
 | `manage.py` | `exam_core/manage.py` relativo al workspace inicial |
 | `SETTINGS_MODULE` | `exam_core.settings` |
 | Python del host | 3.12.10 |

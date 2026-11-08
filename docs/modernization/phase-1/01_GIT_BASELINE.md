@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha de captura | 2026-08-29, America/Guayaquil |
-| Repositorio | `/Users/shejo8511/Desktop/ProyectoDiagnoSys/DiagnoSys/exam_core` |
+| Repositorio | `<DIAGNOSYS_REPOSITORY_ROOT>` |
 | Rama | `main` |
 | HEAD | `c45f19188b3b990dd2fb39a9387204199d6cf261` |
 | Commit | `c45f191 Cambios para firma personalizada y carrucel de imagenes exam` |
@@ -143,7 +143,7 @@ SECRET_DETECTED: ../dianosysprepro.pem:1 aproximada
 Comando manual exacto, a ejecutar solo después de sustituir el path por un volumen cifrado y protegido:
 
 ```bash
-umask 077; git -C "/Users/shejo8511/Desktop/ProyectoDiagnoSys/DiagnoSys/exam_core" diff --binary | /usr/local/bin/openssl enc -aes-256-cbc -salt -pbkdf2 -out "/ABSOLUTE/ENCRYPTED/PATH/diagnosys-c45f191-worktree.patch.enc"
+umask 077; git -C "<DIAGNOSYS_REPOSITORY_ROOT>" diff --binary | /usr/local/bin/openssl enc -aes-256-cbc -salt -pbkdf2 -out "/ABSOLUTE/ENCRYPTED/PATH/diagnosys-c45f191-worktree.patch.enc"
 ```
 
 El patch cubre cambios rastreados, no archivos untracked. Los untracked requieren un mecanismo de backup cifrado separado y aprobado; no deben copiarse indiscriminadamente `.venv`, SQLite, media, PEM o secretos.
