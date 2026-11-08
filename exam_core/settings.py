@@ -207,6 +207,7 @@ RATE_LIMIT_POLICIES = {
     'PASSWORD_CHANGE': {'limit': 5, 'window_seconds': 900},
     'PATIENT_CREATE': {'limit': 30, 'window_seconds': 60},
     'patient_update': {'limit': 20, 'window_seconds': 300},
+    'patient_search': {'limit': 30, 'window_seconds': 60},
     'EXAM_CREATE': {'limit': 20, 'window_seconds': 60},
     'CAPTURE': {'limit': 120, 'window_seconds': 60},
     'REPORT_GENERATION': {'limit': 10, 'window_seconds': 300},

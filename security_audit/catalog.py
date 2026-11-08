@@ -50,6 +50,7 @@ class RateScope(models.TextChoices):
     EXAM_CREATE = "EXAM_CREATE"
     CAPTURE = "CAPTURE"
     REPORT_GENERATION = "REPORT_GENERATION"
+    PATIENT_SEARCH = "patient_search", "Patient Search"
 
 
 AUDIT_METADATA_ALLOWLIST = {

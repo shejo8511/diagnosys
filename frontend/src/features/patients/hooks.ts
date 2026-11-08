@@ -17,11 +17,12 @@ export const patientQueryKeys = {
     ["patients", "detail", patientId] as const,
 };
 
-export function usePatients(filters: PatientFilters) {
+export function usePatients(filters: PatientFilters, enabled = true) {
   return useQuery({
     queryKey: patientQueryKeys.list(filters),
     queryFn: () => getPatients(filters),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
