@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { jsonResponse, syntheticPatient } from "../../test/fixtures";
+import { jsonResponse, patientResponse } from "../../test/fixtures";
 import { renderWithClient } from "../../test/render";
 import { PatientDetailPage } from "./PatientDetailPage";
 
@@ -19,14 +19,14 @@ describe("PatientDetailPage", () => {
   it("renders the authorized synthetic patient contract", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(syntheticPatient)),
+      vi.fn<typeof fetch>().mockResolvedValue(patientResponse()),
     );
     renderDetail();
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
       "Paciente Sintético Uno",
     );
     expect(screen.getByText("0000000041").textContent).toBe("0000000041");
-    expect(screen.queryByRole("button", { name: /editar/i })).toBeNull();
+    expect(screen.getByRole("link", { name: "Editar paciente" }).getAttribute("href")).toBe("/patients/41/edit");
   });
 
   it("renders a non-enumerating 404 state", async () => {

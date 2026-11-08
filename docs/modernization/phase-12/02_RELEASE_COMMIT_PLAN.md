@@ -128,7 +128,7 @@ No instalar ni actualizar herramientas dentro del worktree original.
 
 ```bash
 set -euo pipefail
-export RC_REPO='/Users/shejo8511/Desktop/ProyectoDiagnoSys/DiagnoSys/exam_core'
+export RC_REPO='<DIAGNOSYS_REPOSITORY_ROOT>'
 export RC_BOOTSTRAP="$RC_REPO/.venv-phase5-verify/bin/python"
 export RC_NODE='/tmp/diagnosys-phase10-node.K1J6kN/node-v24.20.0-darwin-x64/bin'
 test -x "$RC_BOOTSTRAP"

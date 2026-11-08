@@ -103,9 +103,13 @@ export function syntheticExamPage(
   };
 }
 
-export function jsonResponse(body: unknown, status = 200): Response {
+export function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...Object.fromEntries(new Headers(headers)) },
   });
+}
+
+export function patientResponse(patient: Patient = syntheticPatient, etag = '"synthetic-opaque-revision"'): Response {
+  return jsonResponse(patient, 200, { ETag: etag });
 }

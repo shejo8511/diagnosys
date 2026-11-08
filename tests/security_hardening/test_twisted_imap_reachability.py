@@ -1,4 +1,4 @@
-"""Architecture boundary for the exact, temporary Twisted IMAP exception."""
+"""Mail remains outside the application boundary with the fixed stable release."""
 
 import ast
 import base64
@@ -19,8 +19,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = ROOT / "security/advisory_exceptions.json"
-ADVISORY = "GHSA-8pqf-f4m5-798g"
-EXPIRES = "2026-11-18"
 SKIP = {".git", "node_modules", "dist", "media", "__pycache__"}
 
 
@@ -78,6 +76,8 @@ def test_no_new_mail_feature_or_listener_configuration_in_project_text():
         "scripts/dependency_security_gate.py",
         "tests/security_hardening/test_dependency_security_gate.py",
         "tests/security_hardening/test_twisted_imap_reachability.py",
+        # Bounded protocol regression runs only in an isolated subprocess.
+        "tests/security_hardening/test_twisted_security_fixes.py",
     }
     failures = []
     for path in project_files(ROOT):
@@ -127,16 +127,14 @@ def test_network_guard_rejects_mail_exposure(config):
     assert forbidden_network_config(config)
 
 
-def test_exact_exception_identity_and_expiration():
+def test_fixed_stable_does_not_retain_an_advisory_exception():
     policy = json.loads(POLICY.read_text())
-    assert len(policy["exceptions"]) == 1
-    entry = policy["exceptions"][0]
-    assert entry["advisory"] == ADVISORY
-    assert entry["allowed_version"] == "26.4.0"
-    assert entry["approved_on"] == "2026-10-18"
-    assert entry["expires_on"] == EXPIRES
-    assert entry["production_allowed"] is False
-    assert entry["git_publication_allowed"] is True
+    assert policy == {"schema_version": 1, "exceptions": []}
+    stable = json.loads((ROOT / "security/twisted_stable_policy.json").read_text())
+    assert stable["allowed_version"] == "26.10.0"
+    assert stable["release_kind"] == "STABLE"
+    assert not {"review_date", "hard_review_deadline", "production_allowed"} & stable.keys()
+    assert not (ROOT / "security/twisted_rc_policy.json").exists()
 
 
 SERVER = r'''
@@ -282,6 +280,7 @@ def test_daphne_real_websocket_activity_never_loads_imap(client, domain_data):
             process.communicate()
             pytest.fail("Daphne did not shut down cleanly")
     assert process.returncode == 0
+    assert "DeprecationWarning" not in errors
     trace = json.loads(output.strip())
     assert trace == {"trace_complete": True, "mail_loaded": [], "mail_import_events": []}
     assert not any(n == "twisted.mail" or n.startswith("twisted.mail.") for n in sys.modules)

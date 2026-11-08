@@ -1,5 +1,25 @@
 export const API_BASE_PATH = "/api/v1";
 
+export type ApiResponse<T> = { data: T; headers: Headers };
+
+function safeResponseHeaders(source?: Headers): Headers {
+  const headers = new Headers();
+  for (const name of ["ETag", "Retry-After", "X-Request-ID"]) {
+    const value = source?.get(name);
+    if (value !== undefined && value !== null) headers.set(name, value);
+  }
+  return headers;
+}
+
+/** Validate HTTP entity-tag syntax only; never interpret the opaque token. */
+export function requireStrongEtag(headers: Headers): string {
+  const etag = headers.get("ETag");
+  if (etag === null || !/^"[\x21\x23-\x7e\x80-\xff]+"$/.test(etag)) {
+    throw new ApiError(200, "invalid_etag", "A valid strong resource ETag is required.");
+  }
+  return etag;
+}
+
 type ErrorEnvelope = {
   error: {
     code: string;
@@ -41,13 +61,15 @@ export class ApiError extends Error {
   readonly code: string;
   readonly details: unknown;
   readonly retryAfterSeconds: number | undefined;
+  readonly headers: Headers;
+  readonly requestId: string | undefined;
 
   constructor(
     status: number,
     code: string,
     message: string,
     details?: unknown,
-    options?: ErrorOptions & { retryAfterSeconds?: number },
+    options?: ErrorOptions & { retryAfterSeconds?: number; headers?: Headers },
   ) {
     super(message, options);
     this.name = "ApiError";
@@ -55,6 +77,8 @@ export class ApiError extends Error {
     this.code = code;
     this.details = details;
     this.retryAfterSeconds = options?.retryAfterSeconds;
+    this.headers = safeResponseHeaders(options?.headers);
+    this.requestId = this.headers.get("X-Request-ID") ?? undefined;
   }
 }
 
@@ -142,7 +166,7 @@ async function apiResponse(
       envelope?.error.code ?? defaultErrorCode(response.status),
       envelope?.error.message ?? defaultErrorMessage(response.status),
       envelope?.error.details,
-      { retryAfterSeconds: response.status === 429
+      { headers: response.headers, retryAfterSeconds: response.status === 429
         ? parseRetryAfter(response.headers.get("Retry-After")) : undefined },
     );
   }
@@ -154,6 +178,13 @@ export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
+  return (await apiRequestWithMetadata<T>(path, init)).data;
+}
+
+export async function apiRequestWithMetadata<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<ApiResponse<T>> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -164,9 +195,9 @@ export async function apiRequest<T>(
   });
 
   if (response.status === 204) {
-    return undefined as T;
+    return { data: undefined as T, headers: safeResponseHeaders(response.headers) };
   }
-  return (await parseJson(response)) as T;
+  return { data: (await parseJson(response)) as T, headers: safeResponseHeaders(response.headers) };
 }
 
 type BinaryRequestOptions = {

@@ -9,6 +9,9 @@ import {
 import { useCompanyContext } from "../company/context";
 import { useCreatePatient } from "./hooks";
 import type { PatientCreateInput } from "./types";
+import { PatientFields } from "./PatientFields";
+import { localToday, normalizePatientPresentation, patientServerFieldErrors as serverFieldErrors,
+  validatePatientPresentation as validatePatient } from "./formModel";
 
 type PatientCreateField = keyof PatientCreateInput;
 type FieldErrors = Partial<Record<PatientCreateField, string>>;
@@ -18,55 +21,6 @@ const EMPTY_PATIENT: PatientCreateInput = {
   full_name: "",
   birthday: "",
 };
-
-function localToday(): string {
-  const today = new Date();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
-  return `${today.getFullYear()}-${month}-${day}`;
-}
-
-function validatePatient(input: PatientCreateInput): FieldErrors {
-  const errors: FieldErrors = {};
-  if (!input.identification) {
-    errors.identification = "Ingrese la identificación.";
-  } else if (input.identification.length > 10) {
-    errors.identification = "Use como máximo 10 caracteres.";
-  }
-  if (!input.full_name) {
-    errors.full_name = "Ingrese el nombre completo.";
-  } else if (input.full_name.length > 1000) {
-    errors.full_name = "Use como máximo 1000 caracteres.";
-  }
-  if (!input.birthday) {
-    errors.birthday = "Ingrese la fecha de nacimiento.";
-  } else if (input.birthday > localToday()) {
-    errors.birthday = "La fecha de nacimiento no puede estar en el futuro.";
-  }
-  return errors;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function serverFieldErrors(error: unknown): FieldErrors {
-  if (!isApiError(error) || error.code !== "validation_error" || !isRecord(error.details)) {
-    return {};
-  }
-
-  const errors: FieldErrors = {};
-  for (const field of ["identification", "full_name", "birthday"] as const) {
-    const messages = error.details[field];
-    if (Array.isArray(messages)) {
-      const safeMessages = messages.filter(
-        (message): message is string => typeof message === "string",
-      );
-      if (safeMessages.length > 0) errors[field] = safeMessages.join(" ");
-    }
-  }
-  return errors;
-}
 
 function submissionError(error: unknown): string {
   if (!isApiError(error)) return "Ocurrió un error inesperado al guardar.";
@@ -116,11 +70,7 @@ export function PatientCreatePage() {
     event.preventDefault();
     if (submissionInFlight.current || createPatient.isPending) return;
 
-    const input: PatientCreateInput = {
-      identification: values.identification.trim(),
-      full_name: values.full_name.trim(),
-      birthday: values.birthday,
-    };
+    const input = normalizePatientPresentation(values);
     const errors = validatePatient(input);
     setValues(input);
     setFieldErrors(errors);
@@ -172,68 +122,8 @@ export function PatientCreatePage() {
           </div>
         )}
 
-        <div className="form-field">
-          <label htmlFor="patient-identification">Identificación</label>
-          <input
-            id="patient-identification"
-            name="identification"
-            type="text"
-            maxLength={10}
-            required
-            disabled={createPatient.isPending}
-            value={values.identification}
-            aria-invalid={fieldErrors.identification ? "true" : undefined}
-            aria-describedby={fieldErrors.identification ? "patient-identification-error" : undefined}
-            onChange={(event) => updateField("identification", event.currentTarget.value)}
-          />
-          {fieldErrors.identification && (
-            <p className="field-error" id="patient-identification-error">
-              {fieldErrors.identification}
-            </p>
-          )}
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="patient-full-name">Nombre completo</label>
-          <input
-            id="patient-full-name"
-            name="full_name"
-            type="text"
-            maxLength={1000}
-            required
-            disabled={createPatient.isPending}
-            value={values.full_name}
-            aria-invalid={fieldErrors.full_name ? "true" : undefined}
-            aria-describedby={fieldErrors.full_name ? "patient-full-name-error" : undefined}
-            onChange={(event) => updateField("full_name", event.currentTarget.value)}
-          />
-          {fieldErrors.full_name && (
-            <p className="field-error" id="patient-full-name-error">
-              {fieldErrors.full_name}
-            </p>
-          )}
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="patient-birthday">Fecha de nacimiento</label>
-          <input
-            id="patient-birthday"
-            name="birthday"
-            type="date"
-            max={localToday()}
-            required
-            disabled={createPatient.isPending}
-            value={values.birthday}
-            aria-invalid={fieldErrors.birthday ? "true" : undefined}
-            aria-describedby={fieldErrors.birthday ? "patient-birthday-error" : undefined}
-            onChange={(event) => updateField("birthday", event.currentTarget.value)}
-          />
-          {fieldErrors.birthday && (
-            <p className="field-error" id="patient-birthday-error">
-              {fieldErrors.birthday}
-            </p>
-          )}
-        </div>
+        <PatientFields values={values} errors={fieldErrors} disabled={createPatient.isPending}
+          onChange={updateField} birthdayMax={localToday()} />
 
         {createPatient.isPending && (
           <p className="write-status" role="status" aria-live="polite">

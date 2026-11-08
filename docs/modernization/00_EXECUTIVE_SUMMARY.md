@@ -2,7 +2,7 @@
 
 **Fecha de auditoría:** 2026-08-29<br>
 **Alcance:** lectura, diagnóstico, comparación, diseño y planificación. No se modificó código ni datos.<br>
-**Proyecto real:** `/Users/shejo8511/Desktop/ProyectoDiagnoSys/DiagnoSys/exam_core`<br>
+**Proyecto real:** `<DIAGNOSYS_REPOSITORY_ROOT>`<br>
 **Confianza:** alta para el código y el SQLite local; media para el entorno productivo, que no está documentado ni accesible desde este workspace.
 
 ## Decisión

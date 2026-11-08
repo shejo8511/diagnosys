@@ -9,7 +9,13 @@ from django.db import transaction
 
 from exam.reporting import render_pdf_bytes
 from exam.selectors import get_exam_for_actor, samples_for_exam
-from exam.services.exams import local_exam_date
+from exam.services.artifacts import (
+    ArtifactReferenceError,
+    ReportSample,
+    media_reference,
+    resolve_report_output_path,
+    resolve_sample_resource_path,
+)
 from security_audit.catalog import AuditEventType, AuditResourceType
 from security_audit.services import record_event
 
@@ -36,15 +42,15 @@ def generate_exam_report(
     exam = get_exam_for_actor(actor, exam_id)
     patient = exam.patient
     type_exam = exam.type_exam
-    today = local_exam_date()
-    folder_name = f"{exam.pk}_{patient.identification}_{type_exam.name}_{today}"
-    report_directory_url = (
-        f"{settings.MEDIA_EXAM_PDF.rstrip('/')}/{username}/{folder_name}/"
-    )
-    report_path_root = Path(str(settings.BASE_DIR) + report_directory_url)
-    image_root = Path(settings.EXAMS_SAMPLE_ROOT, username, folder_name)
-    filename = f"{folder_name}.pdf"
-    report_path = report_path_root / filename
+    try:
+        report_path = resolve_report_output_path(exam)
+        report_samples = [
+            ReportSample(sample.name, sample.diagnostic, resolve_sample_resource_path(exam, sample))
+            for sample in samples_for_exam(actor, exam).filter(select=True)
+        ]
+    except (ArtifactReferenceError, OSError):
+        raise ReportGenerationError("Report artifacts are unavailable.") from None
+    filename = report_path.name
 
     company = exam.company
     content = renderer(
@@ -52,21 +58,21 @@ def generate_exam_report(
         {
             "patient": patient,
             "patientExam": exam,
-            "logo": f"{settings.MEDIA_ROOT}/{company.logo}",
+            "logo": f"{settings.MEDIA_ROOT}/{company.logo}" if company.logo else None,
             "logoExam": f"{settings.MEDIA_ROOT}/{type_exam.type_exam_url}",
             "company": company,
             "nameTypeExam": type_exam.name,
-            "sample_exam": samples_for_exam(actor, exam).filter(select=True),
-            "rutaImg": f"{image_root}/",
+            "sample_exam": report_samples,
         },
     )
     if content is None:
         raise ReportGenerationError("The PDF renderer returned no content.")
 
+    report_path.parent.mkdir(parents=True, exist_ok=True)
     previous_content = report_path.read_bytes() if report_path.is_file() else None
     try:
         report_path.write_bytes(content)
-        exam.exam_url = report_directory_url + filename
+        exam.exam_url = exam.exam_url or media_reference(report_path, include_media_prefix=True)
         exam.save()
         record_event(
             event_type=AuditEventType.REPORT_GENERATED,

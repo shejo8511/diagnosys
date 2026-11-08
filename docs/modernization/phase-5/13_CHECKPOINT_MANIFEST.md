@@ -124,7 +124,7 @@ Do not stage or commit:
 - `db.sqlite3` as an upgrade artifact (preserve it read-only under the legacy
   reconciliation policy);
 - local `.env`, credentials, private keys, tokens, dumps, or test secrets;
-- external backup archives under `/Users/shejo8511/DiagnoSys-Backups/`;
+- external backup archives under `<DIAGNOSYS_LEGACY_BACKUP_ROOT>/`;
 - disposable PostgreSQL databases or temporary test media.
 
 The Phase 5 virtual environments and coverage artifact are confirmed ignored

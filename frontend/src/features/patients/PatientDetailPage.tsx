@@ -1,18 +1,15 @@
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 
 import { isApiError, userFacingError } from "../../api/client";
 import { formatDate } from "../../shared/format/date";
 import { usePatient } from "./hooks";
-
-function patientIdFromRoute(value: string | undefined): number | null {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
+import { patientIdFromRoute } from "./formModel";
 
 export function PatientDetailPage() {
   const { patientId: routePatientId } = useParams();
   const patientId = patientIdFromRoute(routePatientId);
   const patient = usePatient(patientId);
+  const location = useLocation();
 
   if (patientId === null) {
     return (
@@ -55,29 +52,31 @@ export function PatientDetailPage() {
   return (
     <section className="page" aria-labelledby="patient-detail-title">
       <Link className="back-link" to="/patients">← Volver a pacientes</Link>
+      {(location.state as { patientUpdated?: boolean } | null)?.patientUpdated === true &&
+        <p className="patient-save-success" role="status">Paciente actualizado.</p>}
       <header className="page-header">
         <div>
           <p className="eyebrow">Ficha de paciente</p>
-          <h1 id="patient-detail-title">{patient.data.full_name}</h1>
+          <h1 id="patient-detail-title">{patient.data.patient.full_name}</h1>
         </div>
-        <p className="read-only-badge">Solo lectura</p>
+        <Link to={`/patients/${patientId}/edit`}>Editar paciente</Link>
       </header>
       <dl className="detail-grid">
         <div>
           <dt>Identificación</dt>
-          <dd>{patient.data.identification}</dd>
+          <dd>{patient.data.patient.identification}</dd>
         </div>
         <div>
           <dt>Fecha de nacimiento</dt>
-          <dd>{formatDate(patient.data.birthday)}</dd>
+          <dd>{formatDate(patient.data.patient.birthday)}</dd>
         </div>
         <div>
           <dt>Edad</dt>
-          <dd>{patient.data.age ?? "No registrada"}</dd>
+          <dd>{patient.data.patient.age ?? "No registrada"}</dd>
         </div>
         <div>
           <dt>Estado</dt>
-          <dd>{patient.data.enabled ? "Activo" : "Inactivo"}</dd>
+          <dd>{patient.data.patient.enabled ? "Activo" : "Inactivo"}</dd>
         </div>
       </dl>
     </section>

@@ -6,11 +6,11 @@ from io import BytesIO
 from pathlib import Path
 
 from PIL import Image
-from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
 from exam.selectors import get_exam_for_actor, samples_for_exam
+from exam.services.artifacts import media_reference, resolve_capture_output_path
 from exam.services.exams import local_exam_date
 from exam.services.samples import create_exam_sample
 from security_audit.catalog import AuditEventType, AuditResourceType
@@ -43,19 +43,11 @@ def capture_exam_sample(
 
     capture_number = samples_for_exam(actor, exam).count() + 1
     today = local_exam_date()
-    folder_name = (
-        f"{exam.pk}_{identification}_{type_exam_name}_{today}"
-    )
-    folder = Path(settings.MEDIA_EXAM_USUARIOS_ROOT, actor.username, folder_name)
+    image_path = resolve_capture_output_path(exam, capture_number)
+    folder = image_path.parent
     folder.mkdir(parents=True, exist_ok=True)
-    base_url = (
-        f"{settings.MEDIA_EXAMS_USUARIOS_URL.rstrip('/')}/"
-        f"{actor.username}/{folder_name}"
-    )
-    filename = (
-        f"{capture_number}_{exam.pk}_{identification}_{type_exam_name}_{today}.jpg"
-    )
-    image_path = folder / filename
+    base_url = media_reference(folder)
+    filename = image_path.name
     existed_before = image_path.exists()
 
     try:

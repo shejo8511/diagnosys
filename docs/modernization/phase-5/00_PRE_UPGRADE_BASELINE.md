@@ -75,7 +75,7 @@ approved policy:
 
 | Field | Value |
 | --- | --- |
-| Snapshot directory | `/Users/shejo8511/DiagnoSys-Backups/phase5-20260829T223904-0500` |
+| Snapshot directory | `<DIAGNOSYS_LEGACY_BACKUP_ROOT>/phase5-20260829T223904-0500` |
 | Archive | `diagnosys-phase5-worktree.tar.gz` |
 | SHA-256 | `75b7fa693eadf95815db99c766c6c94c413d0e64cfac04d98556ee170bc52d41` |
 | Virtual environments included | NO |

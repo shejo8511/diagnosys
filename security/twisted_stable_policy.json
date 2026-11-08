@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "package": "Twisted",
+  "allowed_version": "26.10.0",
+  "wheel_sha256": "3732f42af218925a0fe78d6668db55853f7fb532245a89a2669babe7d3000fa8",
+  "release_kind": "STABLE",
+  "publishing_repository": "twisted/twisted",
+  "approved_on": "2026-11-07",
+  "owner_decision": "EXACT_OFFICIAL_TWISTED_STABLE_TRANSITION"
+}
