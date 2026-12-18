@@ -7,7 +7,7 @@ asgiref==3.8.1
 asn1crypto==1.5.1
 attrs==23.2.0
 autobahn==23.6.2
-certifi==2025.4.26
+certifi==2026.10.18
 cffi==1.16.0
 channels==3.0.5
 charset-normalizer==3.4.2
