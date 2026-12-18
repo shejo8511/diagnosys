@@ -47,7 +47,7 @@ six==1.17.0
 sqlparse==0.6.0
 svglib==2.2.0
 tinycss2==1.5.1
-Twisted==26.10.0
+Twisted==26.10.0rc1
 txaio==26.6.1
 typing_extensions==4.16.0
 tzlocal==5.4.4
