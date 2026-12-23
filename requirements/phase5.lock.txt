@@ -41,7 +41,7 @@ pytest==9.1.1
 python-bidi==0.6.11
 pytz==2026.3.post1
 reportlab==4.4.10
-requests==2.34.2
+requests==2.33.0
 service-identity==26.1.0
 six==1.17.0
 sqlparse==0.6.0
