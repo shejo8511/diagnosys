@@ -14,7 +14,7 @@ charset-normalizer==3.4.2
 click==8.1.8
 constantly==23.10.4
 coverage==7.16.0
-cryptography==41.0.7
+cryptography==50.0.0
 cssselect2==0.9.0
 daphne==3.0.2
 djangorestframework==3.15.2
