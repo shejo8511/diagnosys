@@ -19,7 +19,7 @@ djangorestframework==3.18.2
 gunicorn==26.2.0
 html5lib==1.1
 hyperlink==21.0.0
-idna==3.19
+idna==3.15
 Incremental==24.11.0
 iniconfig==2.3.0
 lxml==6.1.2
