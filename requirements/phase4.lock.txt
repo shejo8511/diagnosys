@@ -40,7 +40,7 @@ pypdf==4.0.0
 pypng==0.20220715.0
 pytest-cov==6.0.0
 pytest-django==4.11.1
-pytest==8.3.5
+pytest==9.0.3
 python-bidi==0.4.2
 pytz==2024.1
 qrcode==7.4.2
