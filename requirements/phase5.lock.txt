@@ -13,7 +13,7 @@ constantly==23.10.4
 coverage==7.16.0
 cryptography==50.0.1
 cssselect2==0.9.0
-daphne==4.2.3
+daphne==4.2.2
 Django==5.2.17
 djangorestframework==3.18.2
 gunicorn==26.2.0
