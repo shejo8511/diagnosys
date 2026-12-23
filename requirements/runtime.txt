@@ -3,7 +3,7 @@
 
 Django==5.2.17
 channels==4.3.2
-daphne==4.2.3
+daphne==4.2.2
 djangorestframework==3.18.2
 gunicorn==26.2.0
 Pillow==13.0.0
