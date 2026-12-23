@@ -52,7 +52,7 @@ pycparser==3.0
 pyHanko==0.21.0
 pyhanko-certvalidator==0.26.3
 PyJWT==2.10.1
-pyOpenSSL==23.3.0
+pyOpenSSL==26.0.0
 pyparsing==3.2.3
 pypdf==4.0.0
 pypng==0.20220715.0
